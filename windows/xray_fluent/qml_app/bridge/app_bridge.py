@@ -487,13 +487,26 @@ class AppBridge(QObject):
         except Exception:
             pass
         try:
-            if getattr(self.controller.state.settings, "resource_update_check", False):
+            settings = self.controller.state.settings
+            singbox_missing = self._core_is_missing("singbox")
+            if singbox_missing:
+                # Fresh install: install the missing core instead of only
+                # reporting an update the user would have to trigger manually.
+                QTimer.singleShot(
+                    4000,
+                    lambda: self.controller.run_resource_update("singbox", apply_update=True),
+                )
+            elif getattr(settings, "resource_update_check", False):
                 QTimer.singleShot(4000, self._start_resource_update_check)
         except Exception:
             pass
         try:
             settings = self.controller.state.settings
-            if getattr(settings, "xray_auto_update", False):
+            xray_missing = self._core_is_missing("xray")
+            if getattr(settings, "xray_auto_update", False) or xray_missing:
+                # A fresh install has no core; downloading it is a bootstrap, not
+                # an "update", so it must not depend on the auto-update setting.
+                self._ensure_xray_update_wired()
                 QTimer.singleShot(
                     4500,
                     lambda: self.controller.run_xray_core_update(True, silent=True),
@@ -502,6 +515,19 @@ class AppBridge(QObject):
                 QTimer.singleShot(
                     4500,
                     lambda: self.controller.run_xray_core_update(False, silent=True),
+                )
+        except Exception:
+            pass
+        try:
+            from ...core_resource_updater import regional_geodata_installed
+
+            region = getattr(self.controller.state.settings, "regional_preset", "russia")
+            if not regional_geodata_installed(region):
+                # The default "only blocked" preset cannot connect without the
+                # regional geoip/geosite bundles, so bootstrap them too.
+                QTimer.singleShot(
+                    5000,
+                    lambda: self.controller.run_resource_update("geodata", apply_update=True),
                 )
         except Exception:
             pass
@@ -943,6 +969,15 @@ class AppBridge(QObject):
     @pyqtProperty(bool, notify=trayAvailableChanged)
     def trayAvailable(self) -> bool:
         return self._tray_available
+
+    @pyqtProperty(bool, constant=True)
+    def closeHidesToTray(self) -> bool:
+        """Only Windows keeps Lumen running after the window is closed.
+
+        Elsewhere a closed window left an invisible tray-only process that kept
+        the single-instance lock, so the next launch looked like a dead app.
+        """
+        return sys.platform == "win32"
 
     @pyqtProperty(bool, notify=settingsChanged)
     def profileLoaded(self) -> bool:
@@ -3137,6 +3172,31 @@ class AppBridge(QObject):
             self._app_update_checker = None
         if checker is not None:
             checker.deleteLater()
+
+    def _core_is_missing(self, kind: str) -> bool:
+        """True when the configured core binary for *kind* is not installed.
+
+        On a fresh install the core may be absent.  The launcher then has to
+        download it (bootstrap) instead of failing the first connect with a
+        "core not found" error.
+        """
+        from ...constants import SINGBOX_PATH_DEFAULT, XRAY_PATH_DEFAULT
+        from ...path_utils import resolve_configured_path
+
+        settings = self.controller.state.settings
+        if kind == "xray":
+            default_path = XRAY_PATH_DEFAULT
+            configured = getattr(settings, "xray_path", "")
+        else:
+            default_path = SINGBOX_PATH_DEFAULT
+            configured = getattr(settings, "singbox_path", "")
+        resolved = resolve_configured_path(
+            configured,
+            default_path=default_path,
+            use_default_if_empty=True,
+            migrate_default_location=True,
+        )
+        return resolved is None or not resolved.is_file()
 
     def _start_resource_update_check(self) -> None:
         from ...core_resource_updater import StartupResourceCheckWorker

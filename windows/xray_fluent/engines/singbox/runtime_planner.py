@@ -12,6 +12,8 @@ import time
 from pathlib import Path
 from typing import Any, Iterable
 
+from ...platform_support import IS_WINDOWS
+
 from ...application.runtime_security import (
     clamp_singbox_local_inbounds,
     generate_local_proxy_credentials,
@@ -34,7 +36,7 @@ from ...constants import (
 from ...models import Node, RoutingSettings
 from ...multiplex import apply_xray_multiplex
 from ...proxy_chain import CHAIN_FRONT_TAG, CHAIN_MAIN_TAG, ProxyChain, apply_xray_proxy_chain
-from ...routing_runtime import apply_singbox_gui_routing
+from ...routing_runtime import _routing_final_outbound, apply_singbox_gui_routing
 from ...xray_fragments import apply_xray_final_fragment
 from ...wireguard_normalization import normalize_singbox_wireguard_endpoints
 from ...openvpn_normalization import normalize_openvpn_outbound
@@ -896,6 +898,7 @@ def _configure_singbox_runtime_inbounds(
         http_port=local_http_port,
         username=proxy_auth_username,
         password=proxy_auth_password,
+        force_proxy_route=False,
     )
 
 
@@ -1672,6 +1675,7 @@ def _ensure_singbox_tun_local_proxy_contract(
     http_port: int = DEFAULT_HTTP_PORT,
     username: str = "",
     password: str = "",
+    force_proxy_route: bool = True,
 ) -> None:
     """Keep v2rayN-style local proxy ports alive while TUN is running.
 
@@ -1679,6 +1683,13 @@ def _ensure_singbox_tun_local_proxy_contract(
     127.0.0.1:10808/10809 even after the Windows system proxy is disabled for
     TUN. v2rayN keeps local proxy inbounds available in TUN mode, so do the same
     here instead of letting those requests time out outside sing-box.
+
+    ``force_proxy_route`` sends that local-proxy traffic to the ``proxy``
+    outbound.  That is right for TUN, where the port only survives for apps that
+    explicitly chose a proxy.  In system-proxy mode the local inbound *is* the
+    browser's path, so forcing it to ``proxy`` would defeat a split-tunnel
+    preset such as "only blocked".  There the inbound must follow the normal
+    preset rules and ``route.final`` instead.
     """
 
     def _safe_port(value: Any, default: int) -> int:
@@ -1727,14 +1738,15 @@ def _ensure_singbox_tun_local_proxy_contract(
         mixed_inbound["users"] = list(auth_users)
         http_inbound["users"] = list(auth_users)
     inbounds.extend([mixed_inbound, http_inbound])
-    rules.insert(
-        _singbox_local_proxy_rule_insert_index(rules),
-        {
-            "inbound": [_APP_TUN_MIXED_INBOUND_TAG, _APP_TUN_HTTP_INBOUND_TAG],
-            "action": "route",
-            "outbound": "proxy",
-        },
-    )
+    if force_proxy_route:
+        rules.insert(
+            _singbox_local_proxy_rule_insert_index(rules),
+            {
+                "inbound": [_APP_TUN_MIXED_INBOUND_TAG, _APP_TUN_HTTP_INBOUND_TAG],
+                "action": "route",
+                "outbound": "proxy",
+            },
+        )
 
 
 def _is_singbox_tun_local_proxy_rule(rule: Any) -> bool:
@@ -2117,10 +2129,10 @@ def _ensure_singbox_tun_runtime_contract(
             inbound["mtu"] = mtu_value
             inbound["auto_route"] = True
             inbound.pop("route_address", None)
-            # On Windows, strict_route installs the WFP protection needed to
-            # stop multihomed DNS from leaving through a physical interface.
-            # The route-level DNS hijack below only sees packets already in TUN.
-            inbound["strict_route"] = bool(tun_strict_route)
+            # strict_route installs Windows WFP protection against multihomed
+            # DNS leaks; sing-box treats it as Windows-only, so never emit it on
+            # Linux (it is ignored there but keeps the config honest).
+            inbound["strict_route"] = bool(tun_strict_route) and IS_WINDOWS
             inbound["stack"] = stack_value
             if tun_endpoint_independent_nat and stack_value != "system":
                 inbound["endpoint_independent_nat"] = True  # full-cone NAT, needs gvisor/mixed UDP stack
@@ -2216,6 +2228,13 @@ def _ensure_singbox_runtime_contract(
         http_port=local_http_port,
         username=proxy_auth_username,
         password=proxy_auth_password,
+        # In system-proxy mode the local inbound is the browser's path.  Force
+        # it to ``proxy`` only when the preset itself proxies unmatched traffic
+        # (global / except_*); for split-tunnel presets such as "only blocked"
+        # the inbound must fall through to the preset rules and route.final.
+        force_proxy_route=(
+            routing is not None and _routing_final_outbound(routing) == "proxy"
+        ),
     )
 
 

@@ -1,3 +1,14 @@
+## Unreleased
+
+* feat(linux): add baseline Linux support — run the shared desktop client, connect via the local SOCKS/HTTP proxy, and set the system proxy on GNOME and KDE; native sing-box/Xray core downloads and XDG data paths
+* feat(linux): add TUN (VPN) mode via sing-box with root/CAP_NET_ADMIN detection and a pkexec/sudo relaunch
+* feat(linux): isolate platform code behind `platform_support` and a Linux system-proxy backend while keeping a single shared desktop codebase
+* fix(routing): keep the "only blocked" preset split-tunneling in system-proxy mode — the local inbound no longer forces every page through the proxy (sing-box and Xray)
+* fix(updater): bootstrap missing sing-box/Xray cores and geoip/geosite on a clean start, instead of requiring a manual update
+* fix(linux): make `linux/run.sh` POSIX-compatible and executable, so `sh run.sh` (dash on Debian/Ubuntu) no longer aborts before the window opens
+* fix(linux): closing the window now quits Lumen instead of leaving an invisible tray-only process, and a lock left by a dead or wedged instance is reclaimed on the next launch instead of blocking it
+* fix(linux): restore the desktop system proxy on exit — a reconnecting or re-applying session no longer overwrites the saved original settings with Lumen's own loopback proxy, and a leftover loopback proxy is reset instead of leaving the machine offline
+
 ## Android v1.5.2
 
 * fix: preserve the selected ping method when subscriptions refresh instead of resetting it to TCPing

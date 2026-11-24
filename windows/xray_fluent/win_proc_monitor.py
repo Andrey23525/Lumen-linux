@@ -20,22 +20,23 @@ _MIB_TCP_STATE_ESTAB = 5
 # TcpConnectionEstatsData = 1
 _TCP_ESTATS_DATA = 1
 
-_iphlpapi = ctypes.windll.iphlpapi  # type: ignore[attr-defined]
-_kernel32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
+_iphlpapi = ctypes.windll.iphlpapi if os.name == "nt" else None  # type: ignore[attr-defined]
+_kernel32 = ctypes.windll.kernel32 if os.name == "nt" else None  # type: ignore[attr-defined]
 
 _PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
 # HANDLE is pointer-sized on 64-bit Windows; ctypes defaults to a truncating int.
-_kernel32.OpenProcess.argtypes = [ctypes.wintypes.DWORD, ctypes.wintypes.BOOL, ctypes.wintypes.DWORD]
-_kernel32.OpenProcess.restype = ctypes.wintypes.HANDLE
-_kernel32.CloseHandle.argtypes = [ctypes.wintypes.HANDLE]
-_kernel32.CloseHandle.restype = ctypes.wintypes.BOOL
-_kernel32.GetProcessTimes.argtypes = [ctypes.wintypes.HANDLE] + [ctypes.POINTER(ctypes.wintypes.FILETIME)] * 4
-_kernel32.GetProcessTimes.restype = ctypes.wintypes.BOOL
-_kernel32.QueryFullProcessImageNameW.argtypes = [
-    ctypes.wintypes.HANDLE, ctypes.wintypes.DWORD, ctypes.wintypes.LPWSTR,
-    ctypes.POINTER(ctypes.wintypes.DWORD),
-]
-_kernel32.QueryFullProcessImageNameW.restype = ctypes.wintypes.BOOL
+if os.name == "nt":
+    _kernel32.OpenProcess.argtypes = [ctypes.wintypes.DWORD, ctypes.wintypes.BOOL, ctypes.wintypes.DWORD]
+    _kernel32.OpenProcess.restype = ctypes.wintypes.HANDLE
+    _kernel32.CloseHandle.argtypes = [ctypes.wintypes.HANDLE]
+    _kernel32.CloseHandle.restype = ctypes.wintypes.BOOL
+    _kernel32.GetProcessTimes.argtypes = [ctypes.wintypes.HANDLE] + [ctypes.POINTER(ctypes.wintypes.FILETIME)] * 4
+    _kernel32.GetProcessTimes.restype = ctypes.wintypes.BOOL
+    _kernel32.QueryFullProcessImageNameW.argtypes = [
+        ctypes.wintypes.HANDLE, ctypes.wintypes.DWORD, ctypes.wintypes.LPWSTR,
+        ctypes.POINTER(ctypes.wintypes.DWORD),
+    ]
+    _kernel32.QueryFullProcessImageNameW.restype = ctypes.wintypes.BOOL
 
 
 class _MIB_TCPROW_OWNER_PID(ctypes.Structure):
@@ -154,6 +155,8 @@ def _pid_to_exe(pid: int) -> str:
 
 def process_name_from_pid(pid: int | str | None) -> str:
     """Best-effort PID to executable name lookup for traffic telemetry."""
+    if os.name != "nt":
+        return ""
     try:
         value = int(pid or 0)
     except (TypeError, ValueError):
@@ -236,6 +239,8 @@ def get_proxy_connections(socks_port: int = 10808, http_port: int = 10809) -> li
     GetPerTcpConnectionEStats for actual network bytes per connection.
     Requires Administrator for byte counts; falls back to 0 without admin.
     """
+    if os.name != "nt":
+        return []
     target_ports = {socks_port, http_port}
     localhost = 0x0100007F  # 127.0.0.1 in network byte order
 

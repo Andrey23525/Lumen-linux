@@ -6,6 +6,7 @@ import json
 import re
 import shutil
 import subprocess
+import tarfile
 import tempfile
 import threading
 import time
@@ -48,8 +49,9 @@ from .engines.xray.core_updater import (
 )
 from .http_utils import abort_http_response, urlopen_proxy_first
 from .path_utils import resolve_configured_path
+from .platform_support import IS_LINUX, ensure_executable, machine_arch, singbox_executable_name
 from .subprocess_utils import CREATE_NO_WINDOW, result_output_text
-from .zip_utils import safe_extract_zip
+from .zip_utils import safe_extract_tar, safe_extract_zip
 
 DROUTE_LATEST_API = "https://api.github.com/repos/snowluwu/droute/releases/latest"
 SINGBOX_EXTENDED_LATEST_API = "https://api.github.com/repos/shtorm-7/sing-box-extended/releases/latest"
@@ -488,6 +490,21 @@ def _install_singbox_rule_sets(archive: Path, target_dir: Path = SINGBOX_RULE_SE
 
 def _pick_singbox_asset(release: dict) -> tuple[str, str]:
     assets = release.get("assets") or []
+    arch = machine_arch()
+    if IS_LINUX:
+        # Linux releases are .tar.gz archives containing a bare `sing-box`
+        # binary. Prefer the standard glibc build, then explicit glibc/musl.
+        for suffix in (f"linux-{arch}.tar.gz", f"linux-{arch}-glibc.tar.gz", f"linux-{arch}-musl.tar.gz"):
+            for asset in assets:
+                name = str(asset.get("name") or "")
+                if name.lower().endswith(suffix) and "purego" not in name.lower():
+                    return name, str(asset.get("browser_download_url") or "")
+        for asset in assets:
+            name = str(asset.get("name") or "")
+            lower = name.lower()
+            if "linux" in lower and lower.endswith(".tar.gz") and (arch in lower or "x64" in lower) and "purego" not in lower:
+                return name, str(asset.get("browser_download_url") or "")
+        return "", ""
     for asset in assets:
         name = str(asset.get("name") or "")
         lower = name.lower()
@@ -506,14 +523,32 @@ def _pick_singbox_cronet_asset(release: dict) -> tuple[str, str]:
 
     Upstream's regular windows-amd64 archive contains only sing-box.exe.  The
     Naive outbound loads Cronet dynamically, and the companion DLL is shipped
-    in the purego archive for the same extended release.
+    in the purego archive for the same extended release. Linux builds are not
+    managed by Lumen's core updater, so no companion asset is selected there.
     """
+    if IS_LINUX:
+        return "", ""
     for asset in release.get("assets") or []:
         name = str(asset.get("name") or "")
         lower = name.lower()
         if lower.endswith(".zip") and "windows-amd64-purego.zip" in lower:
             return name, str(asset.get("browser_download_url") or "")
     return "", ""
+
+
+def _extract_singbox_binary(archive: Path, extract_dir: Path, executable_name: str) -> Path | None:
+    """Extract a sing-box archive (zip or tar.gz) and return the core binary."""
+    extract_dir.mkdir(parents=True, exist_ok=True)
+    if archive.name.lower().endswith((".tar.gz", ".tgz")):
+        with tarfile.open(archive, "r:gz") as package:
+            safe_extract_tar(package, extract_dir)
+    else:
+        with zipfile.ZipFile(archive, "r") as package:
+            safe_extract_zip(package, extract_dir)
+    candidate = next((p for p in extract_dir.rglob(executable_name) if p.is_file()), None)
+    if candidate is not None:
+        ensure_executable(candidate)
+    return candidate
 
 
 def _singbox_asset_digest(
@@ -554,6 +589,14 @@ def _ensure_zip_file(path: Path, label: str) -> None:
     if not zipfile.is_zipfile(path):
         size = path.stat().st_size if path.exists() else 0
         raise RuntimeError(f"{label}: скачанный файл не является zip-архивом ({size} байт)")
+
+
+def _ensure_archive_file(path: Path, label: str) -> None:
+    """Accept either a zip or gzip-compressed tar archive."""
+    if zipfile.is_zipfile(path) or tarfile.is_tarfile(path):
+        return
+    size = path.stat().st_size if path.exists() else 0
+    raise RuntimeError(f"{label}: скачанный файл не является архивом ({size} байт)")
 
 
 def _require_https(url: str, label: str) -> str:
@@ -685,8 +728,8 @@ def check_or_update_singbox(
         cronet_asset_name, cronet_url = _pick_singbox_cronet_asset(release)
         latest = _extract_singbox_version(str(release.get("tag_name") or release.get("name") or ""))
         if not url:
-            raise RuntimeError("не найден windows-amd64 архив sing-box extended")
-        if not cronet_url:
+            raise RuntimeError("не найден архив sing-box extended для этой платформы")
+        if not IS_LINUX and not cronet_url:
             raise RuntimeError("не найден windows-amd64-purego архив с libcronet.dll")
     except UpdateCancelled:
         raise
@@ -694,7 +737,7 @@ def check_or_update_singbox(
         return ResourceUpdateResult("singbox", "error", f"Не удалось проверить sing-box: {exc}", current, "")
 
     cronet_target = exe.with_name("libcronet.dll")
-    cronet_missing = not cronet_target.is_file() or cronet_target.stat().st_size < 1024
+    cronet_missing = (not IS_LINUX) and (not cronet_target.is_file() or cronet_target.stat().st_size < 1024)
     same_core_version = bool(
         current
         and latest
@@ -739,16 +782,18 @@ def check_or_update_singbox(
         )
         if not expected_hash:
             raise RuntimeError("для архива sing-box отсутствует SHA-256")
-        cronet_expected_hash = _singbox_asset_digest(
-            release,
-            cronet_asset_name,
-            proxy_url=proxy_url,
-            cancelled=cancelled,
-            response_opened=response_opened,
-            response_closed=response_closed,
-        )
-        if not cronet_expected_hash:
-            raise RuntimeError("для архива libcronet отсутствует SHA-256")
+        cronet_expected_hash = ""
+        if not IS_LINUX:
+            cronet_expected_hash = _singbox_asset_digest(
+                release,
+                cronet_asset_name,
+                proxy_url=proxy_url,
+                cancelled=cancelled,
+                response_opened=response_opened,
+                response_closed=response_closed,
+            )
+            if not cronet_expected_hash:
+                raise RuntimeError("для архива libcronet отсутствует SHA-256")
     except UpdateCancelled:
         raise
     except Exception as exc:
@@ -763,7 +808,10 @@ def check_or_update_singbox(
     try:
         with tempfile.TemporaryDirectory(prefix="singbox_update_") as temp_dir_str:
             temp_dir = Path(temp_dir_str)
-            archive = temp_dir / _safe_asset_name(asset_name, "sing-box-windows-amd64.zip")
+            default_archive_name = (
+                "sing-box-linux-amd64.tar.gz" if IS_LINUX else "sing-box-windows-amd64.zip"
+            )
+            archive = temp_dir / _safe_asset_name(asset_name, default_archive_name)
             if not repair_cronet_only:
                 _download_file(
                     url,
@@ -774,33 +822,32 @@ def check_or_update_singbox(
                     response_opened=response_opened,
                     response_closed=response_closed,
                 )
-                _ensure_zip_file(archive, "sing-box")
+                _ensure_archive_file(archive, "sing-box")
                 if _sha256_file(archive).lower() != expected_hash.lower():
                     raise RuntimeError("контрольная сумма архива sing-box не совпадает")
-            cronet_archive = temp_dir / _safe_asset_name(
-                cronet_asset_name, "sing-box-windows-amd64-purego.zip"
-            )
-            _download_file(
-                cronet_url,
-                cronet_archive,
-                on_progress=None if not repair_cronet_only else on_progress,
-                proxy_url=proxy_url,
-                cancelled=cancelled,
-                response_opened=response_opened,
-                response_closed=response_closed,
-            )
-            _ensure_zip_file(cronet_archive, "libcronet")
-            if _sha256_file(cronet_archive).lower() != cronet_expected_hash.lower():
-                raise RuntimeError("контрольная сумма архива libcronet не совпадает")
+            new_cronet: Path | None = None
+            if not IS_LINUX:
+                cronet_archive = temp_dir / _safe_asset_name(
+                    cronet_asset_name, "sing-box-windows-amd64-purego.zip"
+                )
+                _download_file(
+                    cronet_url,
+                    cronet_archive,
+                    on_progress=None if not repair_cronet_only else on_progress,
+                    proxy_url=proxy_url,
+                    cancelled=cancelled,
+                    response_opened=response_opened,
+                    response_closed=response_closed,
+                )
+                _ensure_zip_file(cronet_archive, "libcronet")
+                if _sha256_file(cronet_archive).lower() != cronet_expected_hash.lower():
+                    raise RuntimeError("контрольная сумма архива libcronet не совпадает")
             extract_dir = temp_dir / "extract"
-            extract_dir.mkdir()
             new_exe = None
             if not repair_cronet_only:
-                with zipfile.ZipFile(archive, "r") as zip_file:
-                    safe_extract_zip(zip_file, extract_dir)
-                new_exe = next((p for p in extract_dir.rglob("sing-box.exe") if p.is_file()), None)
+                new_exe = _extract_singbox_binary(archive, extract_dir, singbox_executable_name())
                 if new_exe is None:
-                    raise RuntimeError("sing-box.exe не найден в архиве")
+                    raise RuntimeError(f"{singbox_executable_name()} не найден в архиве")
                 candidate_version = _extract_singbox_version(get_singbox_version(str(new_exe)) or "")
                 ensure_component_compatible("singbox", candidate_version)
                 latest_core = re.search(r"\d+\.\d+\.\d+", latest or "")
@@ -809,13 +856,14 @@ def check_or_update_singbox(
                     raise RuntimeError(
                         f"архив содержит sing-box {candidate_version}, ожидалась версия {latest}"
                     )
-            cronet_extract_dir = temp_dir / "cronet"
-            cronet_extract_dir.mkdir()
-            with zipfile.ZipFile(cronet_archive, "r") as zip_file:
-                safe_extract_zip(zip_file, cronet_extract_dir)
-            new_cronet = next((p for p in cronet_extract_dir.rglob("libcronet.dll") if p.is_file()), None)
-            if new_cronet is None or new_cronet.stat().st_size < 1024:
-                raise RuntimeError("libcronet.dll не найден или поврежден в архиве")
+            if not IS_LINUX:
+                cronet_extract_dir = temp_dir / "cronet"
+                cronet_extract_dir.mkdir()
+                with zipfile.ZipFile(cronet_archive, "r") as zip_file:
+                    safe_extract_zip(zip_file, cronet_extract_dir)
+                new_cronet = next((p for p in cronet_extract_dir.rglob("libcronet.dll") if p.is_file()), None)
+                if new_cronet is None or new_cronet.stat().st_size < 1024:
+                    raise RuntimeError("libcronet.dll не найден или поврежден в архиве")
             exe.parent.mkdir(parents=True, exist_ok=True)
             if on_install_start:
                 try:
@@ -839,12 +887,14 @@ def check_or_update_singbox(
                     )
                 refreshed_holder["version"] = refreshed
 
-                if not cronet_target.is_file() or cronet_target.stat().st_size < 1024:
+                if not IS_LINUX and (not cronet_target.is_file() or cronet_target.stat().st_size < 1024):
                     raise RuntimeError("libcronet.dll не установлен")
 
-            replacements = [(new_cronet, cronet_target)]
+            replacements: list[tuple[Path, Path]] = []
             if new_exe is not None:
-                replacements.insert(0, (new_exe, exe))
+                replacements.append((new_exe, exe))
+            if new_cronet is not None:
+                replacements.append((new_cronet, cronet_target))
             _atomic_replace_files(
                 replacements,
                 backup_targets={exe},

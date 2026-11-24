@@ -49,7 +49,7 @@ def test_activate_window_restores_tray_window_and_uses_win32_foreground(monkeypa
     window = _Window()
     user32 = _User32()
     monkeypatch.setattr(main_qml.sys, "platform", "win32")
-    monkeypatch.setattr(main_qml.ctypes, "windll", SimpleNamespace(user32=user32))
+    monkeypatch.setattr(main_qml.ctypes, "windll", SimpleNamespace(user32=user32), raising=False)
 
     main_qml._activate_window(window)
 
@@ -65,7 +65,7 @@ def test_unavailable_primary_displays_actionable_message(monkeypatch) -> None:
     calls: list[tuple] = []
     user32 = SimpleNamespace(MessageBoxW=lambda *args: calls.append(args))
     monkeypatch.setattr(main_qml.sys, "platform", "win32")
-    monkeypatch.setattr(main_qml.ctypes, "windll", SimpleNamespace(user32=user32))
+    monkeypatch.setattr(main_qml.ctypes, "windll", SimpleNamespace(user32=user32), raising=False)
 
     main_qml._show_single_instance_unavailable()
 
@@ -87,10 +87,57 @@ def test_notify_primary_instance_skips_foreground_for_tray(monkeypatch) -> None:
     calls: list[object] = []
     user32 = SimpleNamespace(AllowSetForegroundWindow=lambda *args: calls.append(args))
     monkeypatch.setattr(main_qml.sys, "platform", "win32")
-    monkeypatch.setattr(main_qml.ctypes, "windll", SimpleNamespace(user32=user32))
+    monkeypatch.setattr(main_qml.ctypes, "windll", SimpleNamespace(user32=user32), raising=False)
 
     main_qml._notify_primary_instance("nonexistent_server", ["Lumen.exe", "--tray"])
     assert len(calls) == 0
 
     main_qml._notify_primary_instance("nonexistent_server", ["Lumen.exe"])
     assert len(calls) == 1
+
+
+def test_lock_owner_pid_reads_first_line(tmp_path) -> None:
+    lock = tmp_path / "Lumen.SingleInstance.lock"
+    lock.write_text("4242\npython3.14\nhost\nuuid\n", encoding="utf-8")
+
+    assert main_qml._lock_owner_pid(lock) == 4242
+
+
+def test_lock_owner_pid_rejects_garbage(tmp_path) -> None:
+    lock = tmp_path / "Lumen.SingleInstance.lock"
+    lock.write_text("", encoding="utf-8")
+
+    assert main_qml._lock_owner_pid(lock) is None
+    assert main_qml._lock_owner_pid(tmp_path / "missing.lock") is None
+
+
+def test_reclaim_lock_removes_foreign_pid_lock(tmp_path, monkeypatch) -> None:
+    lock = tmp_path / "Lumen.SingleInstance.lock"
+    lock.write_text("4242\npython3\nhost\nuuid\n", encoding="utf-8")
+    calls: list[tuple] = []
+    monkeypatch.setattr(main_qml, "_pid_exists", lambda pid: True)
+    monkeypatch.setattr(main_qml, "_pid_runs_lumen", lambda pid: False)
+    monkeypatch.setattr(main_qml.os, "kill", lambda *args: calls.append(args))
+
+    assert main_qml._reclaim_stale_single_instance_lock(lock) is True
+    assert not lock.exists()
+    assert calls == []
+
+
+def test_reclaim_lock_terminates_wedged_lumen(tmp_path, monkeypatch) -> None:
+    lock = tmp_path / "Lumen.SingleInstance.lock"
+    lock.write_text("4242\npython3\nhost\nuuid\n", encoding="utf-8")
+    signals: list[tuple] = []
+    alive = {"value": True}
+
+    def _kill(pid: int, sig: int) -> None:
+        signals.append((pid, sig))
+        alive["value"] = False
+
+    monkeypatch.setattr(main_qml, "_pid_exists", lambda pid: alive["value"])
+    monkeypatch.setattr(main_qml, "_pid_runs_lumen", lambda pid: True)
+    monkeypatch.setattr(main_qml.os, "kill", _kill)
+
+    assert main_qml._reclaim_stale_single_instance_lock(lock) is True
+    assert signals and signals[0][0] == 4242
+    assert not lock.exists()

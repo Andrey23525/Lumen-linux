@@ -6,7 +6,7 @@
   <a href="https://github.com/krambovic/Lumen/releases/tag/v2.0.0"><img src="https://img.shields.io/github/v/release/krambovic/Lumen?filter=v*&amp;sort=semver&amp;style=for-the-badge&amp;label=Desktop&amp;labelColor=1C1C1C&amp;color=8A2BE2" alt="Latest Desktop release"></a>
   <a href="https://github.com/krambovic/Lumen/releases/tag/android-v1.5.0"><img src="https://img.shields.io/github/v/release/krambovic/Lumen?filter=android-v*&amp;sort=semver&amp;style=for-the-badge&amp;label=Android&amp;labelColor=1C1C1C&amp;color=3DDC84" alt="Latest Android release"></a>
   <a href="https://github.com/krambovic/Lumen/releases"><img src="https://img.shields.io/github/downloads/krambovic/Lumen/total?style=for-the-badge&label=Downloads&labelColor=1C1C1C&color=F5A623" alt="Downloads"></a>
-  <img src="https://img.shields.io/badge/Windows%20%7C%20Android-29B6F6?style=for-the-badge&labelColor=1C1C1C&label=Platform" alt="Platform">
+  <img src="https://img.shields.io/badge/Windows%20%7C%20Linux%20%7C%20Android-29B6F6?style=for-the-badge&labelColor=1C1C1C&label=Platform" alt="Platform">
 </p>
 
 <p align="center">
@@ -16,7 +16,7 @@
 ---
 
 <p align="center">
-  An open-source VPN, proxy and anti-censorship client for Windows and Android.
+  An open-source VPN, proxy and anti-censorship client for Windows, Linux and Android.
 </p>
 
 <p align="center">
@@ -32,12 +32,12 @@
 
 ## Get started
 
-| | Windows | Android |
-| :--- | :--- | :--- |
-| **Requires** | Windows 10/11 · x64 | Android 8.0+ |
-| **Download** | Installer or portable ZIP | ARM64, ARMv7, x86_64 or universal APK |
-| **Modes** | TUN · System proxy · Local proxy · Zapret | Device VPN · Local proxy |
-| **Core** | sing-box extended + Xray-core | sing-box extended |
+| | Windows | Linux | Android |
+| :--- | :--- | :--- | :--- |
+| **Requires** | Windows 10/11 · x64 | glibc distro · x64 | Android 8.0+ |
+| **Download** | Installer or portable ZIP | AppImage or run from source | ARM64, ARMv7, x86_64 or universal APK |
+| **Modes** | TUN · System proxy · Local proxy · Zapret | TUN · System proxy · Local proxy | Device VPN · Local proxy |
+| **Core** | sing-box extended + Xray-core | sing-box extended + Xray-core | sing-box extended |
 
 1. Download Lumen from [Releases](https://github.com/krambovic/Lumen/releases). Extract the entire archive if using the portable build.
 2. Import a server link, configuration file or subscription.
@@ -68,6 +68,8 @@ TCP/ICMP checks measure address reachability; real-proxy checks test traffic thr
 ### Built for each platform
 
 **Windows** — switch compatible sing-box servers without restarting the core in TUN or system-proxy mode. Use Xray for profiles that need it, zapret presets for DPI bypass, Discord routing, tray controls and profile backups.
+
+**Linux** — connect through the local SOCKS/HTTP proxy or TUN (VPN) mode, with system-proxy support for GNOME and KDE. Shares the same desktop codebase and core-update pipeline as Windows; TUN requires root and process-level features are not yet available. See [`linux/README.md`](linux/README.md).
 
 **Android** — connect through Android VPN or run a local proxy. Control the connection from widgets and Quick Settings, configure SOCKS5 credentials and receive lightweight update notifications. Manual server changes restart the connection.
 
@@ -289,6 +291,14 @@ cd windows
 python -m pip install -r requirements.txt
 python run_qml.py
 python build_qml.py
+```
+
+**Linux** shares the Windows desktop codebase; only the launcher and packaging live under `linux/`.
+
+```bash
+cd linux
+./run.sh        # creates a venv and launches Lumen
+# or: python3 -m pip install -r requirements.txt && python3 run_qml.py
 ```
 
 **Android** uses Kotlin and Jetpack Compose. Configure JDK 17 and the Android SDK.

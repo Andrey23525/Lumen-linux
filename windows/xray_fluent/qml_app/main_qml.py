@@ -1,7 +1,9 @@
 """Entry point for the Qt Quick (QML) frontend"""
 from __future__ import annotations
 
+import errno
 import os
+import signal
 import subprocess
 import sys
 import tempfile
@@ -582,9 +584,20 @@ def _notify_primary_instance(
     return True
 
 
-def _show_single_instance_unavailable() -> None:
+def _single_instance_lock_path() -> Path:
+    return Path(tempfile.gettempdir()) / "Lumen.SingleInstance.lock"
+
+
+def _show_single_instance_unavailable(pid: int | None = None) -> None:
     """Explain a stale or inaccessible primary instance instead of exiting silently."""
     if sys.platform != "win32":
+        lock_path = _single_instance_lock_path()
+        owner = f"PID {pid}" if pid else "an unknown process"
+        print(
+            f"Lumen: {owner} holds the single-instance lock but does not answer.\n"
+            f"Lumen: remove {lock_path} or run: kill -9 {pid or '<pid>'}",
+            file=sys.stderr,
+        )
         return
     try:
         ctypes.windll.user32.MessageBoxW(
@@ -661,6 +674,103 @@ def _acquire_single_instance_mutex(relaunching: bool) -> tuple[object | None, bo
     return _create_windows_single_instance_mutex()
 
 
+def _lock_owner_pid(lock_path: Path) -> int | None:
+    """Read the PID that QLockFile stored on the first line of its lock file."""
+    try:
+        head = lock_path.read_text(encoding="utf-8", errors="replace").split("\n", 1)[0]
+        pid = int(head.strip())
+    except Exception:
+        return None
+    return pid if pid > 0 else None
+
+
+def _pid_exists(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    except OSError:
+        return False
+    return True
+
+
+def _pid_runs_lumen(pid: int) -> bool:
+    """Whether PID still runs the Lumen launcher and not a reused PID.
+
+    Matching only the launcher script keeps unrelated processes (and PID 1)
+    out: killing a random process that merely has "lumen" in its arguments
+    would be destructive.
+    """
+    if pid <= 1 or pid == os.getpid():
+        return False
+    try:
+        cmdline = Path(f"/proc/{pid}/cmdline").read_bytes()
+    except Exception:
+        return False
+    text = cmdline.replace(b"\0", b" ").decode("utf-8", "replace")
+    if "run_qml.py" not in text:
+        return False
+    try:
+        exe = os.path.basename(os.readlink(f"/proc/{pid}/exe"))
+    except OSError:
+        return False
+    return exe.startswith("python")
+
+
+def _reclaim_stale_single_instance_lock(lock_path: Path) -> bool:
+    """Break a lock whose owner is gone or wedged, so this launch can start.
+
+    QLockFile only applies its own staleness heuristics: a lock file left by a
+    dead process whose PID was reused, or by a live process that no longer
+    answers the IPC socket, blocks every later launch forever.  Returns True
+    once the lock file is gone.
+    """
+    pid = _lock_owner_pid(lock_path)
+    wedged_owner = (
+        pid is not None
+        and pid > 1
+        and pid != os.getpid()
+        and _pid_exists(pid)
+        and _pid_runs_lumen(pid)
+    )
+    if wedged_owner:
+        # The owner is alive and is Lumen, yet it never answered the activation
+        # request: a wedged instance.  Kill it so the user is not locked out.
+        print(
+            f"Lumen: instance {pid} does not answer; terminating it",
+            file=sys.stderr,
+        )
+        for sig in (signal.SIGTERM, signal.SIGKILL):
+            try:
+                os.kill(pid, sig)
+            except ProcessLookupError:
+                break
+            except PermissionError:
+                return False
+            except OSError:
+                break
+            deadline = time.monotonic() + 3.0
+            while time.monotonic() < deadline and _pid_exists(pid):
+                time.sleep(0.05)
+            if not _pid_exists(pid):
+                break
+    elif pid is not None:
+        # Owner is gone, a zombie, or its PID now belongs to another program.
+        print(
+            f"Lumen: removing stale single-instance lock of PID {pid}",
+            file=sys.stderr,
+        )
+    try:
+        lock_path.unlink(missing_ok=True)
+    except OSError as exc:
+        if exc.errno in (errno.ENOENT, errno.EACCES, errno.EPERM):
+            return not lock_path.exists()
+        return False
+    return not lock_path.exists()
+
+
 def _create_single_instance(app, launch_arguments=None):
     """Return (server, is_primary), forwarding deep links to the first process."""
     try:
@@ -721,7 +831,8 @@ def _create_single_instance(app, launch_arguments=None):
     # remains in use on other platforms where no equivalent mutex is present.
     lock = None
     if sys.platform != "win32":
-        lock = QLockFile(str(Path(tempfile.gettempdir()) / "Lumen.SingleInstance.lock"))
+        lock_path = _single_instance_lock_path()
+        lock = QLockFile(str(lock_path))
         lock.setStaleLockTime(30_000)
         deadline = time.monotonic() + (20.0 if relaunching else 0.5)
         notified = False
@@ -732,9 +843,24 @@ def _create_single_instance(app, launch_arguments=None):
             else:
                 notified = _notify_primary_instance(server_name, arguments) or notified
             if time.monotonic() >= deadline:
+                if notified:
+                    _close_mutex_handle(mutex_handle)
+                    return None, False
+                # Grace period: a primary that is still initialising may have
+                # taken the lock but not listened yet.  Never kill a process
+                # that answers once it becomes reachable.
+                for _ in range(10):
+                    if _notify_primary_instance(server_name, arguments):
+                        _close_mutex_handle(mutex_handle)
+                        return None, False
+                    time.sleep(0.1)
+                # Nobody answers: the lock outlived its owner or belongs to a
+                # wedged instance.  Take the lock over instead of telling the
+                # user to delete files by hand.
+                if _reclaim_stale_single_instance_lock(lock_path) and lock.tryLock(100):
+                    break
                 _close_mutex_handle(mutex_handle)
-                if not notified:
-                    _show_single_instance_unavailable()
+                _show_single_instance_unavailable(_lock_owner_pid(lock_path))
                 return None, False
             time.sleep(0.1)
 
@@ -761,6 +887,67 @@ def _create_single_instance(app, launch_arguments=None):
     server._single_instance_lock = lock
     server._single_instance_mutex_handle = mutex_handle
     return server, True
+
+
+def _watch_single_instance_socket(app, server) -> None:
+    """Re-create the local socket when /tmp cleanup removes it.
+
+    A live primary whose socket file disappeared keeps the lock but can never
+    be reached again: every later launch looks like "another instance holds the
+    lock but does not answer".  Re-listening restores IPC without a restart.
+    """
+    if server is None or sys.platform == "win32":
+        return
+    from PyQt6.QtCore import QTimer
+
+    def _check() -> None:
+        try:
+            socket_name = server.fullServerName()
+        except Exception:
+            return
+        if not socket_name or Path(socket_name).exists():
+            return
+        try:
+            server.close()
+            server.listen("Lumen.SingleInstance")
+        except Exception:
+            pass
+
+    timer = QTimer(server)
+    timer.setInterval(5000)
+    timer.timeout.connect(_check)
+    timer.start()
+    server._single_instance_socket_watchdog = timer
+
+
+def _install_single_instance_release(app, server) -> None:
+    """Drop the lock and the socket when the primary quits normally.
+
+    Without this, a graceful exit can leave /tmp/Lumen.SingleInstance.lock
+    behind and the next launch has to guess whether its owner is still alive.
+    """
+    if server is None:
+        return
+    lock = getattr(server, "_single_instance_lock", None)
+
+    def _release() -> None:
+        try:
+            from PyQt6.QtNetwork import QLocalServer
+
+            QLocalServer.removeServer("Lumen.SingleInstance")
+        except Exception:
+            pass
+        try:
+            server.close()
+        except Exception:
+            pass
+        if lock is not None:
+            try:
+                lock.unlock()
+            except Exception:
+                pass
+
+    app.aboutToQuit.connect(_release)
 
 
 def _activate_window(window) -> None:
@@ -992,6 +1179,8 @@ def main(argv: list[str] | None = None) -> int:
     single_server, is_primary = _create_single_instance(app, launch_arguments)
     if not is_primary:
         return 0
+    _install_single_instance_release(app, single_server)
+    _watch_single_instance_socket(app, single_server)
 
     # A game can occupy all logical CPUs; keep the GUI and the core's log
     # reader schedulable so the running VPN does not depend on a stalled UI.
@@ -1143,7 +1332,9 @@ def main(argv: list[str] | None = None) -> int:
 
     tray_available = QSystemTrayIcon.isSystemTrayAvailable() or sys.platform == "win32"
     bridge.set_tray_available(tray_available)
-    app.setQuitOnLastWindowClosed(not tray_available)
+    # Only Windows turns a window close into a tray-only process.  On Linux an
+    # invisible tray process would keep the single-instance lock forever.
+    app.setQuitOnLastWindowClosed(not (tray_available and bridge.closeHidesToTray))
     def _request_reveal(*, activate: bool = False) -> None:
         reveal.request(activate=activate)
         QTimer.singleShot(500, reveal.reveal_if_pending)

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Lumen
+Comment=VPN, proxy and anti-censorship client
+Exec=lumen
+Icon=lumen
+Terminal=false
+Categories=Network;
+StartupNotify=false

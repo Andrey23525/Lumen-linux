@@ -16,6 +16,7 @@ if sys.platform == "win32":
     import winreg
 
 from .constants import PROXY_HOST, RUNTIME_DIR
+from .linux_system_proxy import LinuxSystemProxy
 
 
 INTERNET_OPTION_REFRESH = 37
@@ -106,10 +107,11 @@ class ProxyManager:
         self._last_wininet_error: tuple[int, int] = (0, 0)
         self._backup_file = RUNTIME_DIR / "system_proxy_backup.json"
         self._firefox_proxy = FirefoxProxyManager()
+        self._linux_proxy = LinuxSystemProxy()
 
     @property
     def is_supported(self) -> bool:
-        return sys.platform == "win32"
+        return sys.platform == "win32" or self._linux_proxy.is_supported
 
     def _read_settings(self) -> dict[str, str | int]:
         if not self.is_supported:
@@ -224,6 +226,8 @@ class ProxyManager:
             return True
 
     def reconcile_stale_state(self) -> bool:
+        if self._linux_proxy.is_supported:
+            return self._linux_proxy.reconcile_stale_state()
         if not self.is_supported:
             return False
         if self._load_persisted_backup() is None:
@@ -238,6 +242,9 @@ class ProxyManager:
 
     def reset_conflicted_state(self) -> None:
         """Explicitly turn off the Windows LAN proxy and PAC configuration."""
+        if self._linux_proxy.is_supported:
+            self._linux_proxy.reset_conflicted_state()
+            return
         if not self.is_supported:
             return
         if self._backup_file.exists():
@@ -449,6 +456,14 @@ class ProxyManager:
         bypass_lan: bool = True,
         configure_firefox: bool = False,
     ) -> None:
+        if self._linux_proxy.is_supported:
+            self._linux_proxy.enable(
+                http_port,
+                socks_port,
+                bypass_lan=bypass_lan,
+                configure_firefox=configure_firefox,
+            )
+            return
         if not self.is_supported:
             return
         previous = (self._backup, self._applied, self._owner)
@@ -531,6 +546,8 @@ class ProxyManager:
             pass
 
     def disable(self, restore_previous: bool = True) -> bool:
+        if self._linux_proxy.is_supported:
+            return self._linux_proxy.disable(restore_previous=restore_previous)
         if not self.is_supported:
             return False
         backup = self._backup if self._backup is not None else self._load_persisted_backup()
@@ -555,6 +572,8 @@ class ProxyManager:
         self._firefox_proxy.disable()
 
     def is_enabled(self) -> bool:
+        if self._linux_proxy.is_supported:
+            return self._linux_proxy.is_enabled()
         if not self.is_supported:
             return False
         values = self._read_settings()

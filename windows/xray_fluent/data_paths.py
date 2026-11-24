@@ -225,7 +225,14 @@ def user_data_dir(app_name: str) -> Path:
             _cleanup_legacy_app_root(legacy_root, target_dir)
         return target_dir
 
-    target_dir = Path.home() / f".{app_name}" / "data"
+    if sys.platform.startswith("linux"):
+        # Follow the XDG Base Directory Specification: user data lives under
+        # $XDG_DATA_HOME (default ~/.local/share), not a dot-directory in $HOME.
+        xdg_data = os.environ.get("XDG_DATA_HOME", "").strip()
+        base = Path(xdg_data) if xdg_data else Path.home() / ".local" / "share"
+        target_dir = base / app_name / "data"
+    else:
+        target_dir = Path.home() / f".{app_name}" / "data"
     _migrate_first_legacy_data(
         tuple(Path.home() / f".{legacy_name}" / "data" for legacy_name in LEGACY_APP_NAMES),
         target_dir,

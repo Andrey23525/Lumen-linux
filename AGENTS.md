@@ -2,8 +2,9 @@
 
 ## Project Structure & Module Organization
 
-Lumen is a multi-platform application supporting Windows and Android:
-- **`windows/`**: Windows Desktop Python/PyQt6 QML client (`run_qml.py`, `xray_fluent/`).
+Lumen is a multi-platform application supporting Windows, Linux and Android:
+- **`windows/`**: Windows Desktop Python/PyQt6 QML client (`run_qml.py`, `xray_fluent/`). Also hosts the shared desktop codebase that Linux reuses.
+- **`linux/`**: Linux launcher and packaging (`run_qml.py`, `run.sh`, `.desktop`, AppImage); reuses the `windows/xray_fluent` shared client.
 - **`android/`**: Android Jetpack Compose native client (`:app`, `:ui`, `:core:config`, `:core:database`, `:core:engine`, `:core:vpn`).
 
 ### Windows Client (`windows/`)

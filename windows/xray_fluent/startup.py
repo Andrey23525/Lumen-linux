@@ -7,6 +7,8 @@ import subprocess
 import sys
 import tempfile
 
+from .platform_support import is_elevated
+
 if sys.platform == "win32":
     import ctypes
     import winreg
@@ -222,31 +224,74 @@ def _startup_task_exists() -> bool:
 
 
 def is_process_elevated() -> bool:
-    if sys.platform != "win32":
-        return True
-    try:
-        return bool(ctypes.windll.shell32.IsUserAnAdmin())
-    except Exception:
-        return False
+    if sys.platform == "win32":
+        try:
+            return bool(ctypes.windll.shell32.IsUserAnAdmin())
+        except Exception:
+            return False
+    return is_elevated()
 
 
 def relaunch_as_admin(extra_args: list[str] | None = None) -> bool:
-    if sys.platform != "win32":
-        return False
-    executable, arguments, working_dir = _admin_launch_command(extra_args)
-    try:
-        show_command = 1 if getattr(sys, "frozen", False) else 0
-        result = ctypes.windll.shell32.ShellExecuteW(
-            None,
-            "runas",
-            str(executable),
-            arguments,
-            str(working_dir),
-            show_command,
-        )
-        return int(result) > 32
-    except Exception:
-        return False
+    if sys.platform == "win32":
+        executable, arguments, working_dir = _admin_launch_command(extra_args)
+        try:
+            show_command = 1 if getattr(sys, "frozen", False) else 0
+            result = ctypes.windll.shell32.ShellExecuteW(
+                None,
+                "runas",
+                str(executable),
+                arguments,
+                str(working_dir),
+                show_command,
+            )
+            return int(result) > 32
+        except Exception:
+            return False
+    if sys.platform.startswith("linux"):
+        return _relaunch_linux_as_admin(extra_args)
+    return False
+
+
+def _relaunch_linux_as_admin(extra_args: list[str] | None = None) -> bool:
+    """Relaunch the whole app under root so sing-box/Xray can open a tun device.
+
+    Prefers ``pkexec`` (a GUI polkit prompt); falls back to ``sudo``. The
+    elevator stays alive while the app runs, so a cancelled prompt is detected
+    by a short failure window and reported instead of silently quitting.
+    """
+    args = [
+        arg
+        for arg in sys.argv[1:]
+        if arg not in {"--tray", "--relaunch-as-admin", "--relaunched"}
+    ]
+    if extra_args:
+        args.extend(extra_args)
+    args.append("--relaunched")
+    entry = os.path.abspath(sys.argv[0])
+    if getattr(sys, "frozen", False):
+        command = [entry, *args]
+    else:
+        command = [sys.executable, entry, *args]
+    for elevator in ("pkexec", "sudo"):
+        elevator_path = shutil.which(elevator)
+        if not elevator_path:
+            continue
+        try:
+            proc = subprocess.Popen(
+                [elevator_path, *command],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                stdin=subprocess.DEVNULL,
+            )
+        except Exception:
+            continue
+        try:
+            code = proc.wait(timeout=1.0)
+        except subprocess.TimeoutExpired:
+            return True
+        return code == 0
+    return False
 
 
 def set_always_run_as_admin(enabled: bool, executable: str | Path | None = None) -> None:

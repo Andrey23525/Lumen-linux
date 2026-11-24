@@ -246,7 +246,10 @@ def test_tun_runtime_uses_stable_low_mtu_v2rayn_defaults(monkeypatch: pytest.Mon
     assert inbound["stack"] == "gvisor"
     assert inbound["auto_route"] is True
     assert "route_address" not in inbound
-    assert inbound["strict_route"] is True
+    # strict_route is a Windows-only WFP safeguard; Linux ignores it.
+    from xray_fluent.platform_support import IS_WINDOWS
+
+    assert inbound["strict_route"] is IS_WINDOWS
     assert config["route"]["rules"][0] == _tun_sniff_rule()
     assert any(
         rule.get("inbound") == ["tun-in"]
@@ -361,6 +364,51 @@ def test_proxy_runtime_removes_tun_and_keeps_local_proxy_inbounds() -> None:
     inbounds = {inbound.get("tag"): inbound for inbound in config["inbounds"]}
     assert inbounds["socks-in"]["listen_port"] == 12080
     assert inbounds["http-in"]["listen_port"] == 12081
+    assert any(
+        rule.get("inbound") == ["socks-in", "http-in"]
+        and rule.get("outbound") == "proxy"
+        for rule in config["route"]["rules"]
+    )
+
+
+def test_proxy_split_tunnel_preset_does_not_force_local_inbound_to_proxy() -> None:
+    """In system-proxy mode the local inbound is the browser's path.
+
+    A split-tunnel preset such as "only blocked" must keep that inbound on the
+    normal domain rules + direct fallback; forcing it to ``proxy`` would send
+    every page through the VPN.
+    """
+    from xray_fluent.routing_presets import build_routing_preset
+
+    config = _plan(
+        build_routing_preset(RoutingSettings(), "blocked"),
+        node=_wireguard_node("198.51.100.10"),
+        tun_mode=False,
+    )
+
+    assert config["route"]["final"] == "direct"
+    assert not any(
+        rule.get("inbound") == ["socks-in", "http-in"]
+        and rule.get("outbound") == "proxy"
+        for rule in config["route"]["rules"]
+    )
+    # Blocked traffic still goes through the proxy via its rule-set.
+    assert any(
+        rule.get("outbound") == "proxy"
+        and "geosite-ru-blocked" in rule.get("rule_set", [])
+        for rule in config["route"]["rules"]
+    )
+
+
+def test_proxy_global_preset_still_routes_local_inbound_to_proxy() -> None:
+    """A full-tunnel preset keeps the historical local-proxy shortcut."""
+
+    config = _plan(
+        RoutingSettings(mode="global", tun_default_outbound="proxy"),
+        node=_wireguard_node("198.51.100.10"),
+        tun_mode=False,
+    )
+
     assert any(
         rule.get("inbound") == ["socks-in", "http-in"]
         and rule.get("outbound") == "proxy"

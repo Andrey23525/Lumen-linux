@@ -6,7 +6,9 @@ from dataclasses import dataclass, field
 import hashlib
 import hmac
 import json
+import os
 import re
+import sys
 import uuid
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
@@ -185,6 +187,21 @@ def _windows_machine_guid() -> str:
 
 
 @lru_cache(maxsize=1)
+def _linux_machine_guid() -> str:
+    """Return the host machine-id (dbus/systemd) on Linux, or "" elsewhere."""
+    if not sys.platform.startswith("linux"):
+        return ""
+    for path in ("/etc/machine-id", "/var/lib/dbus/machine-id"):
+        try:
+            value = open(path, encoding="utf-8").read().strip()
+        except OSError:
+            continue
+        if value and value != "uninitialized":
+            return value
+    return ""
+
+
+@lru_cache(maxsize=1)
 def _windows_machine_hwid() -> str:
     """Return an app-scoped device id for subscription providers.
 
@@ -193,8 +210,10 @@ def _windows_machine_hwid() -> str:
     provider is HMAC-SHA256(MachineGuid) keyed with the random per-install id.
     It stays stable for this install (what panels bind licences to) without
     being correlatable with fingerprints collected by unrelated software.
+
+    On Linux the same scheme is applied to the systemd/dbus machine-id.
     """
-    machine_guid = _windows_machine_guid()
+    machine_guid = _windows_machine_guid() or _linux_machine_guid()
     if not machine_guid:
         return ""
     key = get_install_id().encode("utf-8")

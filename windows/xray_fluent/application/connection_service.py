@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import ctypes
 import socket
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING
@@ -11,6 +10,7 @@ from ..constants import (
 from ..engines.singbox import SingboxRuntimePlan, start_proxy as start_singbox_proxy, start_tun as start_singbox_tun
 from ..engines.xray import start_proxy as start_xray_proxy, start_tun as start_xray_tun
 from ..core_resource_updater import regional_geodata_installed
+from ..platform_support import IS_LINUX
 from ..process_conflicts import scan_network_conflicts
 from ..routing_presets import normalize_regional_preset, preset_requires_regional_geodata
 from .server_preflight import validate_server_preflight
@@ -199,7 +199,10 @@ def connect_selected(controller: AppController, allow_during_reconnect: bool = F
                 controller._log(f"[discord-proxy] disabled for TUN: {result.message}")
 
             controller._tun_log_count = 0
-            if core_preference_of(controller) == "xray":
+            # Xray's Linux tun support is limited and requires a Windows-only
+            # wintun.dll, so on Linux the tunnel always runs through sing-box
+            # (with an xray sidecar for nodes that need it).
+            if core_preference_of(controller) == "xray" and not IS_LINUX:
                 xray_result = start_xray_tun(controller, node, prev_active_core=prev_active_core)
                 if xray_result is None:
                     return False
@@ -356,12 +359,9 @@ def reconnect(controller: AppController, reason: str) -> bool:
 
 
 def _is_admin() -> bool:
-    if not hasattr(ctypes, "windll"):
-        return False
-    try:
-        return bool(ctypes.windll.shell32.IsUserAnAdmin())
-    except Exception:
-        return False
+    from ..platform_support import is_elevated
+
+    return is_elevated()
 
 
 _CORE_LABELS = {"xray": "Xray", "singbox": "sing-box extended"}

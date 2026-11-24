@@ -20,6 +20,7 @@ from PyQt6.QtCore import QThread, pyqtSignal
 from ...constants import APP_VERSION, XRAY_GITHUB_RELEASES_API, XRAY_PATH_DEFAULT
 from ...component_compatibility import ensure_component_compatible
 from ...path_utils import resolve_configured_path
+from ...platform_support import EXECUTABLE_SUFFIX, IS_LINUX, ensure_executable, xray_executable_name
 from ...update_checker import check_update
 from ...zip_utils import safe_extract_zip
 from .manager import get_xray_version
@@ -294,13 +295,13 @@ def resolve_xray_release(
     if not release:
         return None
 
-    zip_asset = _find_github_asset(release, "Xray-windows-64.zip")
+    zip_asset = _find_github_asset(release, "Xray-linux-64.zip" if IS_LINUX else "Xray-windows-64.zip")
     if not zip_asset:
         return None
 
     digest = _extract_digest(str(zip_asset.get("digest") or ""))
     if not digest:
-        dgst_asset = _find_github_asset(release, "Xray-windows-64.zip.dgst")
+        dgst_asset = _find_github_asset(release, ("Xray-linux-64.zip" if IS_LINUX else "Xray-windows-64.zip") + ".dgst")
         if dgst_asset:
             digest = _fetch_dgst_hash(
                 str(dgst_asset.get("browser_download_url") or ""),
@@ -392,9 +393,10 @@ def _install_zip_archive(archive_path: Path, target_xray_path: Path) -> None:
         with zipfile.ZipFile(archive_path, "r") as archive:
             safe_extract_zip(archive, temp_dir)
 
-        new_xray = _find_file(temp_dir, "xray.exe")
+        new_xray = _find_file(temp_dir, xray_executable_name())
         if not new_xray:
-            raise RuntimeError("xray.exe not found in archive")
+            raise RuntimeError(f"{xray_executable_name()} not found in archive")
+        ensure_executable(new_xray)
 
         backup_dir = temp_dir / "_install_backup"
         backup_dir.mkdir(parents=True, exist_ok=True)
@@ -414,6 +416,8 @@ def _install_zip_archive(archive_path: Path, target_xray_path: Path) -> None:
             # Official Xray archives contain a different geosite database that
             # does not provide Lumen rules such as geosite:ru-blocked.
             for optional_name in ("wintun.dll",):
+                if IS_LINUX:
+                    continue
                 src = _find_file(temp_dir, optional_name)
                 if src:
                     dest = target_dir / optional_name
@@ -440,7 +444,7 @@ def _install_zip_archive(archive_path: Path, target_xray_path: Path) -> None:
 
         original_xray = staged_targets[0][2]
         if original_xray is not None:
-            shutil.copy2(original_xray, target_xray_path.with_suffix(".exe.bak"))
+            shutil.copy2(original_xray, target_xray_path.with_suffix(EXECUTABLE_SUFFIX + ".bak"))
 
 
 def _validate_xray_archive(archive_path: Path, expected_version: str) -> str:
@@ -448,9 +452,10 @@ def _validate_xray_archive(archive_path: Path, expected_version: str) -> str:
         temp_dir = Path(temp_dir_str)
         with zipfile.ZipFile(archive_path, "r") as archive:
             safe_extract_zip(archive, temp_dir)
-        candidate = _find_file(temp_dir, "xray.exe")
+        candidate = _find_file(temp_dir, xray_executable_name())
         if candidate is None:
-            raise RuntimeError("xray.exe не найден в архиве")
+            raise RuntimeError(f"{xray_executable_name()} не найден в архиве")
+        ensure_executable(candidate)
         version = _extract_version(get_xray_version(str(candidate)) or "")
         ensure_component_compatible("xray", version)
         if expected_version and _extract_version(expected_version) != version:
@@ -545,7 +550,7 @@ def check_and_update_xray_core(
 
     with tempfile.TemporaryDirectory(prefix="xray_core_update_") as temp_dir_str:
         temp_dir = Path(temp_dir_str)
-        archive_path = temp_dir / "Xray-windows-64.zip"
+        archive_path = temp_dir / ("Xray-linux-64.zip" if IS_LINUX else "Xray-windows-64.zip")
         try:
             _download_file(
                 release.url,

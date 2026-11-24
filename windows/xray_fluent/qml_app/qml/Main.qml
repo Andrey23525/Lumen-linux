@@ -21,7 +21,7 @@ ApplicationWindow {
 
 
     onClosing: (close) => {
-        if (App.trayAvailable && !App.quitting) {
+        if (App.trayAvailable && App.closeHidesToTray && !App.quitting) {
             close.accepted = false
             win.hide()
             App.notifyHiddenToTray()

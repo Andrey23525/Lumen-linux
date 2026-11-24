@@ -6,7 +6,7 @@
   <a href="https://github.com/krambovic/Lumen/releases/tag/v2.0.0"><img src="https://img.shields.io/github/v/release/krambovic/Lumen?filter=v*&amp;sort=semver&amp;style=for-the-badge&amp;label=Desktop&amp;labelColor=1C1C1C&amp;color=8A2BE2" alt="Последний релиз Desktop"></a>
   <a href="https://github.com/krambovic/Lumen/releases/tag/android-v1.5.0"><img src="https://img.shields.io/github/v/release/krambovic/Lumen?filter=android-v*&amp;sort=semver&amp;style=for-the-badge&amp;label=Android&amp;labelColor=1C1C1C&amp;color=3DDC84" alt="Последний релиз Android"></a>
   <a href="https://github.com/krambovic/Lumen/releases"><img src="https://img.shields.io/github/downloads/krambovic/Lumen/total?style=for-the-badge&label=%D0%A1%D0%BA%D0%B0%D1%87%D0%B8%D0%B2%D0%B0%D0%BD%D0%B8%D1%8F&labelColor=1C1C1C&color=F5A623" alt="Скачивания"></a>
-  <img src="https://img.shields.io/badge/Windows%20%7C%20Android-29B6F6?style=for-the-badge&labelColor=1C1C1C&label=%D0%9F%D0%BB%D0%B0%D1%82%D1%84%D0%BE%D1%80%D0%BC%D0%B0" alt="Платформа">
+  <img src="https://img.shields.io/badge/Windows%20%7C%20Linux%20%7C%20Android-29B6F6?style=for-the-badge&labelColor=1C1C1C&label=%D0%9F%D0%BB%D0%B0%D1%82%D1%84%D0%BE%D1%80%D0%BC%D0%B0" alt="Платформа">
 </p>
 
 <p align="center">
@@ -16,7 +16,7 @@
 ---
 
 <p align="center">
-  Открытый клиент для VPN, прокси и обхода блокировок на Windows и Android.
+  Открытый клиент для VPN, прокси и обхода блокировок на Windows, Linux и Android.
 </p>
 
 <p align="center">
@@ -32,12 +32,12 @@
 
 ## Начало работы
 
-| | Windows | Android |
-| :--- | :--- | :--- |
-| **Требования** | Windows 10/11 · x64 | Android 8.0+ |
-| **Сборки** | Установщик или портативный ZIP | ARM64, ARMv7, x86_64 или универсальный APK |
-| **Режимы** | TUN · Системный прокси · Локальный прокси · Zapret | VPN устройства · Локальный прокси |
-| **Ядро** | sing-box extended + Xray-core | sing-box extended |
+| | Windows | Linux | Android |
+| :--- | :--- | :--- | :--- |
+| **Требования** | Windows 10/11 · x64 | glibc-дистрибутив · x64 | Android 8.0+ |
+| **Сборки** | Установщик или портативный ZIP | AppImage или запуск из исходников | ARM64, ARMv7, x86_64 или универсальный APK |
+| **Режимы** | TUN · Системный прокси · Локальный прокси · Zapret | TUN · Системный прокси · Локальный прокси | VPN устройства · Локальный прокси |
+| **Ядро** | sing-box extended + Xray-core | sing-box extended + Xray-core | sing-box extended |
 
 1. Скачайте Lumen из [релизов](https://github.com/krambovic/Lumen/releases). Для портативной версии распакуйте архив целиком.
 2. Импортируйте ссылку на сервер, файл конфигурации или подписку.
@@ -69,9 +69,11 @@ TCP/ICMP проверяют доступность адреса; проверк�
 
 **Windows** — переключение совместимых серверов sing-box без перезапуска ядра в TUN и системном прокси. Xray для профилей, которым он необходим, пресеты zapret для обхода DPI, маршрутизация Discord, управление из трея и резервные копии профиля.
 
+**Linux** — подключение через локальный SOCKS/HTTP-прокси или TUN (VPN) с системным прокси для GNOME и KDE. Использует тот же десктопный код и механизм обновления ядер, что и Windows; для TUN нужны права root, функции уровня процессов пока недоступны. См. [`linux/README.md`](linux/README.md).
+
 **Android** — VPN устройства или локальный прокси. Управление через виджеты и плитку быстрых настроек, авторизация SOCKS5 и ненавязчивые уведомления об обновлениях. Ручная смена сервера перезапускает подключение.
 
-**Обе платформы** — нативный интерфейс, готовые темы, автоматические обновления и переводы на **английский, русский, персидский и китайский**.
+**Все платформы** — нативный интерфейс, готовые темы, автоматические обновления и переводы на **английский, русский, персидский и китайский**.
 
 ## Протоколы
 
@@ -280,7 +282,7 @@ TLS, REALITY, отпечатки uTLS, Vision, поддерживаемые ре
 ## Разработка
 
 <details>
-<summary>Сборка Windows или Android из исходников</summary>
+<summary>Сборка Windows, Linux или Android из исходников</summary>
 
 **Windows** использует Python и PyQt6/QML. Для полной сборки также необходимы сетевые ядра, геоданные и ресурсы упаковки.
 
@@ -289,6 +291,14 @@ cd windows
 python -m pip install -r requirements.txt
 python run_qml.py
 python build_qml.py
+```
+
+**Linux** использует общий десктопный код из `windows/`; в `linux/` лежат только лаунчер и упаковка.
+
+```bash
+cd linux
+./run.sh        # создаёт venv и запускает Lumen
+# или: python3 -m pip install -r requirements.txt && python3 run_qml.py
 ```
 
 **Android** использует Kotlin и Jetpack Compose. Настройте JDK 17 и Android SDK.

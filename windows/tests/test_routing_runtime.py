@@ -4,9 +4,10 @@ from types import SimpleNamespace
 
 from xray_fluent.constants import SUBSCRIPTION_FETCHER_EXE_NAME
 from xray_fluent.models import RoutingSettings
-from xray_fluent.routing_presets import repair_builtin_preset_service_routes
+from xray_fluent.routing_presets import build_routing_preset, repair_builtin_preset_service_routes
 from xray_fluent.routing_runtime import (
     apply_singbox_gui_routing,
+    apply_xray_gui_routing,
     build_singbox_gui_dns_rules,
     build_singbox_gui_route_rules,
     build_xray_gui_routing_rules,
@@ -474,3 +475,40 @@ def test_dns_geo_check_controls_only_preset_dns_rules() -> None:
     assert not disabled_sets
     assert "geosite-ru-blocked" in enabled_sets
     assert len(enabled_rules) > len(disabled_rules)
+
+
+def test_xray_proxy_split_tunnel_preset_keeps_local_inbound_off_proxy() -> None:
+    """System-proxy mode with "only blocked" must not send every page to proxy.
+
+    The local inbound is the browser's path there, so it has to fall through to
+    the preset domain rules and the direct catch-all.
+    """
+    routing = build_routing_preset(RoutingSettings(), "blocked")
+    settings = SimpleNamespace(tun_mode=False)
+    payload = {"inbounds": [{"tag": "socks-in", "protocol": "socks"}], "routing": {"rules": []}}
+
+    apply_xray_gui_routing(payload, routing, settings)
+
+    rules = payload["routing"]["rules"]
+    assert not any(
+        rule.get("inboundTag") == ["socks-in"] and rule.get("outboundTag") == "proxy"
+        for rule in rules
+    )
+    assert rules[-1].get("outboundTag") == "direct"
+    assert any(
+        rule.get("outboundTag") == "proxy" and "geosite:ru-blocked" in rule.get("domain", [])
+        for rule in rules
+    )
+
+
+def test_xray_proxy_global_preset_routes_local_inbound_to_proxy() -> None:
+    routing = build_routing_preset(RoutingSettings(), "global")
+    settings = SimpleNamespace(tun_mode=False)
+    payload = {"inbounds": [{"tag": "socks-in", "protocol": "socks"}], "routing": {"rules": []}}
+
+    apply_xray_gui_routing(payload, routing, settings)
+
+    assert any(
+        rule.get("inboundTag") == ["socks-in"] and rule.get("outboundTag") == "proxy"
+        for rule in payload["routing"]["rules"]
+    )

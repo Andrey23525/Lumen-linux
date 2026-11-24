@@ -329,10 +329,18 @@ def apply_xray_gui_routing(payload: dict[str, Any], routing: RoutingSettings, se
     insert_at = _xray_runtime_rule_insert_index(rules)
     gui_rules = build_xray_gui_routing_rules(routing, settings)
     local_tags = _xray_local_proxy_inbound_tags(payload)
-    if local_tags and gui_rules:
+    catch_all_outbound = _routing_final_outbound(
+        routing, use_rule_default=settings.tun_mode
+    )
+    if local_tags and gui_rules and (settings.tun_mode or catch_all_outbound == "proxy"):
         # Same contract as sing-box: an app that chose the local proxy wants
         # the proxy, once the explicit rules (RU direct, services, LAN, ...)
         # did not match.  The catch-all below then covers TUN traffic only.
+        #
+        # In system-proxy mode the local inbound *is* the browser's path, so
+        # forcing it to ``proxy`` would defeat a split-tunnel preset such as
+        # "only blocked".  There the inbound must follow the preset rules and
+        # the direct catch-all instead.
         gui_rules.insert(len(gui_rules) - 1, {"type": "field", "inboundTag": local_tags, "outboundTag": "proxy"})
     rules[insert_at:insert_at] = gui_rules
 
