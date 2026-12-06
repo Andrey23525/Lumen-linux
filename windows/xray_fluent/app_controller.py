@@ -15,6 +15,7 @@ from .constants import APP_VERSION, DATA_DIR, DIAGNOSTICS_UPLOAD_URL
 from . import bootstrap_dns
 from .bounded_logs import LogRing
 from .logging_setup import configure_diagnostics_upload, configure_logging, get_logger
+from .platform_support import IS_LINUX
 from .diagnostics_uploader import get_upload_epoch, uploads_allowed, upload_bundle
 from typing import TYPE_CHECKING, Any
 
@@ -232,6 +233,9 @@ def _find_free_api_port(preferred: int | None = None, excluded: set[int] | None 
 
 _DNS_DEFAULTS_MIGRATION_KEY = "recommended_dns_defaults_2026_07"
 _MASQUE_DIRECT_MIGRATION_KEY = "masque_direct_outbound_v1"
+_QBITTORRENT_DIRECT_MIGRATION_KEY = "qbittorrent_direct_on_linux_v1"
+# Linux process names are short (comm) names; no ".exe" suffix.
+_QBITTORRENT_PROCESSES = ("qbittorrent", "qbittorrent-nox")
 _DNS_SETTING_FIELDS = (
     "dns_mode",
     "dns_bootstrap_server",
@@ -261,6 +265,30 @@ def apply_dns_defaults_update_once(state: AppState) -> bool:
     for field_name in _DNS_SETTING_FIELDS:
         setattr(state.routing, field_name, deepcopy(getattr(defaults, field_name)))
     migrations[_DNS_DEFAULTS_MIGRATION_KEY] = True
+    return True
+
+
+def apply_qbittorrent_direct_update_once(state: AppState) -> bool:
+    """Keep qBittorrent on the physical link once on Linux.
+
+    qBittorrent does not use Lumen's local/system proxy (its own proxy stays
+    unset), but TUN mode would otherwise send every peer, DHT and µTP packet
+    through the VPN. P2P egress there is usually blocked or throttled, so add an
+    editable "Приложения" rule that routes the client directly. The user can
+    change or delete the rule in Routing at any time.
+    """
+    if not IS_LINUX:
+        return False
+    migrations = state.applied_migrations
+    if migrations.get(_QBITTORRENT_DIRECT_MIGRATION_KEY):
+        return False
+    rules = [dict(rule) for rule in state.routing.process_rules]
+    known = {str(rule.get("process") or "").strip().casefold() for rule in rules}
+    for name in _QBITTORRENT_PROCESSES:
+        if name.casefold() not in known:
+            rules.append({"process": name, "action": "direct"})
+    state.routing.process_rules = rules
+    migrations[_QBITTORRENT_DIRECT_MIGRATION_KEY] = True
     return True
 
 
@@ -356,6 +384,12 @@ class AppController(QObject):
                 self._logger.info("[proxy] Restored system proxy after an interrupted session")
         except Exception:
             self._logger.exception("[proxy] Could not restore system proxy after an interrupted session")
+        # A crashed TUN session can leave firewall exceptions for a dead
+        # interface; clear them before the next connection decides anything.
+        try:
+            self.singbox.cleanup_stale_tun_firewall()
+        except Exception:
+            self._logger.exception("[tun] Could not remove stale TUN firewall rules")
         # Check and log previous native crash logs (faulthandler)
         prev_fh_path = LOG_DIR / "faulthandler.prev"
         if prev_fh_path.is_file():
@@ -548,6 +582,7 @@ class AppController(QObject):
             self._log("[routing] migrated the unmatched-traffic fallback for the saved blocked preset")
         migrated = apply_masque_direct_update_once(self.state) or migrated
         migrated = apply_dns_defaults_update_once(self.state) or migrated
+        migrated = apply_qbittorrent_direct_update_once(self.state) or migrated
         if not is_process_elevated() and self.state.settings.tun_mode:
             # Preserve the usable proxy-only application instead of letting a
             # saved TUN preference make non-admin startup fail completely.

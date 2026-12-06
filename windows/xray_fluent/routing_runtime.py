@@ -1072,5 +1072,20 @@ def _singbox_runtime_rule_insert_index(rules: list[Any]) -> int:
         if rule.get("inbound"):
             index += 1
             continue
+        if _is_singbox_noisy_local_reject(rule):
+            index += 1
+            continue
         break
     return index
+
+
+def _is_singbox_noisy_local_reject(rule: dict[str, Any]) -> bool:
+    """True for the base rules that must stay ahead of the GUI route block."""
+    if rule.get("action") != "reject" or rule.get("inbound"):
+        return False
+    if rule.get("ip_cidr") == ["224.0.0.0/3", "ff00::/8"]:
+        return True
+    return (
+        rule.get("network") == "udp"
+        and set(rule.get("port") or ()) <= {135, 137, 138, 139, 5353, 5355}
+    )

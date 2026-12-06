@@ -4,10 +4,15 @@ Lumen's Linux support is a local SOCKS/HTTP proxy plus system proxy. Desktop
 environments keep their proxy settings in different stores, so this module
 implements the two most common ones and returns ``is_supported=False`` when
 neither backend is available (headless systems, bare WMs).
+
+KDE/Plasma does not store a flag in the environment: KIO and Qt read
+``~/.config/kioslaverc`` directly (Qt through libproxy, whose ``config-kde``
+module parses that file in the KDE session). Values must therefore be full
+proxy URLs such as ``http://127.0.0.1:10808``; bare ``host port`` strings are
+discarded by libproxy and leave every client on a direct connection.
 """
 from __future__ import annotations
 
-import configparser
 import json
 import logging
 import os
@@ -34,8 +39,35 @@ _GNOME_KEYS = (
 
 _KDE_GROUP = "Proxy Settings"
 _KDE_FILE = "kioslaverc"
-# kioslaverc keys that hold a "host port" string; snapshotted and restored.
+# kioslaverc keys that hold a proxy URL; snapshotted and restored.
 _KDE_PROXY_KEYS = ("httpProxy", "httpsProxy", "ftpProxy", "socksProxy")
+# Scheme used for each protocol slot. KDE's own proxy module writes http:// for
+# HTTP/HTTPS (CONNECT) and socks:// for SOCKS; libproxy maps those schemes.
+_KDE_PROXY_SCHEMES = {
+    "httpProxy": "http",
+    "httpsProxy": "http",
+    "ftpProxy": "ftp",
+    "socksProxy": "socks",
+}
+# Every kioslaverc key Lumen writes. Snapshot and restore cover the whole set so
+# a partial original config cannot leave Lumen's loopback URLs behind.
+_KDE_MANAGED_DEFAULTS = {
+    "ProxyType": "0",
+    "ReversedException": "0",
+    "httpProxy": "",
+    "httpsProxy": "",
+    "ftpProxy": "",
+    "socksProxy": "",
+    "NoProxyFor": "",
+    "Proxy Config Script": "",
+}
+# Broadcast KIO clients (Plasma 5/older Frameworks) to re-read kioslaverc.
+_KIO_REPARSE_SIGNAL = (
+    "--type=signal",
+    "/KIO/Scheduler",
+    "org.kde.KIO.Scheduler.reparseSlaveConfiguration",
+    "string:",
+)
 
 _LOCAL_IGNORE_HOSTS = ("localhost", "127.0.0.0/8", "::1")
 _LAN_BYPASS_IGNORE_HOSTS = (
@@ -134,23 +166,86 @@ class LinuxSystemProxy:
         base = os.environ.get("XDG_CONFIG_HOME")
         return Path(base if base else Path.home() / ".config") / _KDE_FILE
 
+    def _kde_lines(self) -> list[str]:
+        try:
+            return self._kde_config_path().read_text(encoding="utf-8").splitlines()
+        except (OSError, UnicodeDecodeError):
+            return []
+
     @staticmethod
-    def _new_parser() -> configparser.ConfigParser:
-        # Preserve camelCase keys (ProxyType, httpProxy, ...) — KDE's kioslaverc
-        # uses them and configparser lowercases option names by default.
-        parser = configparser.ConfigParser()
-        parser.optionxform = str
-        return parser
+    def _kde_unquote(raw: str) -> str:
+        # KConfig quotes string values only when they need it; proxy URLs are
+        # usually stored bare. Validate the common escaped form anyway.
+        if len(raw) >= 2 and raw.startswith('"') and raw.endswith('"'):
+            return raw[1:-1].replace('\\"', '"').replace("\\\\", "\\")
+        return raw
+
+    @staticmethod
+    def _kde_section_span(lines: list[str]) -> tuple[int | None, int]:
+        """Return (section start index, section end index) for Proxy Settings."""
+        start: int | None = None
+        for index, line in enumerate(lines):
+            stripped = line.strip()
+            if not (stripped.startswith("[") and stripped.endswith("]")):
+                continue
+            if start is not None:
+                return start, index
+            if stripped[1:-1].strip() == _KDE_GROUP:
+                start = index
+        return start, len(lines)
 
     def _kde_read(self) -> dict[str, str]:
-        parser = self._new_parser()
+        # KConfig files may start with root-level keys before the first group
+        # header, which configparser rejects. Parse tolerantly instead: a real
+        # kioslaverc written by KDE must be readable, not silently ignored.
+        lines = self._kde_lines()
+        start, end = self._kde_section_span(lines)
+        if start is None:
+            return {}
+        values: dict[str, str] = {}
+        for line in lines[start + 1:end]:
+            stripped = line.strip()
+            if not stripped or stripped.startswith(("#", ";")):
+                continue
+            key, separator, raw = stripped.partition("=")
+            key = key.strip()
+            if not separator or not key:
+                continue
+            values[key] = self._kde_unquote(raw.strip())
+        return values
+
+    def _kde_write_direct(self, key: str, value: str) -> None:
+        """Fallback writer that preserves the rest of kioslaverc verbatim."""
+        lines = self._kde_lines()
+        new_line = f"{key}={value}"
+        start, end = self._kde_section_span(lines)
+        if start is None:
+            while lines and not lines[-1].strip():
+                lines.pop()
+            lines.extend(["", f"[{_KDE_GROUP}]", new_line])
+        else:
+            replaced = False
+            for index in range(start + 1, end):
+                stripped = lines[index].strip()
+                if not stripped or stripped.startswith(("#", ";")):
+                    continue
+                name, separator, _raw = stripped.partition("=")
+                if separator and name.strip() == key:
+                    lines[index] = new_line
+                    replaced = True
+                    break
+            if not replaced:
+                insert_at = end
+                while insert_at > start + 1 and not lines[insert_at - 1].strip():
+                    insert_at -= 1
+                lines.insert(insert_at, new_line)
+        path = self._kde_config_path()
         try:
-            parser.read(self._kde_config_path(), encoding="utf-8")
-        except Exception:
-            return {}
-        if not parser.has_section(_KDE_GROUP):
-            return {}
-        return {key: parser.get(_KDE_GROUP, key, fallback="") for key in parser.options(_KDE_GROUP)}
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        except OSError:
+            # Proxy control must never break the app or its shutdown path.
+            _logger.warning("[proxy] could not write %s", path, exc_info=True)
 
     def _kde_write(self, key: str, value: str) -> None:
         if self._backend_bin:
@@ -168,44 +263,58 @@ class LinuxSystemProxy:
                 )
             except (OSError, subprocess.SubprocessError):
                 _logger.warning("[proxy] %s could not run; writing kioslaverc directly", self._backend_bin)
-        path = self._kde_config_path()
-        parser = self._new_parser()
-        try:
-            parser.read(path, encoding="utf-8")
-        except Exception:
-            parser = self._new_parser()
-        if not parser.has_section(_KDE_GROUP):
-            parser.add_section(_KDE_GROUP)
-        parser.set(_KDE_GROUP, key, value)
-        try:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            with open(path, "w", encoding="utf-8") as handle:
-                parser.write(handle)
-        except OSError:
-            # Proxy control must never break the app or its shutdown path.
-            _logger.warning("[proxy] could not write %s", path, exc_info=True)
+        self._kde_write_direct(key, value)
 
     def _kde_enable(self, socks_port: int, bypass_lan: bool) -> None:
-        endpoint = f"{PROXY_HOST} {int(socks_port)}"
+        port = int(socks_port)
         self._kde_write("ProxyType", "1")
-        for key in _KDE_PROXY_KEYS:
-            self._kde_write(key, endpoint)
+        # A stale reversed-exception flag would invert NoProxyFor, so pin it.
+        self._kde_write("ReversedException", "0")
+        for key, scheme in _KDE_PROXY_SCHEMES.items():
+            self._kde_write(key, f"{scheme}://{PROXY_HOST}:{port}")
         no_proxy = ",".join(_LAN_BYPASS_IGNORE_HOSTS if bypass_lan else _LOCAL_IGNORE_HOSTS)
         self._kde_write("NoProxyFor", no_proxy)
+        # Manual mode ignores PAC, but do not leave a stale script behind.
+        self._kde_write("Proxy Config Script", "")
+        self._notify_kio()
+
+    def _notify_kio(self) -> None:
+        """Ask running KIO clients to reload kioslaverc (best effort).
+
+        Plasma/KIO read the proxy from kioslaverc, but a long-running client
+        may keep the old value cached. KDE's proxy module emits this broadcast
+        signal after it saves the config; do the same. KF6 clients that read
+        the file through libproxy reload on their own file monitor, so a
+        missing ``dbus-send`` is not an error.
+        """
+        binary = shutil.which("dbus-send")
+        if not binary:
+            return
+        try:
+            _run([binary, "--session", *_KIO_REPARSE_SIGNAL])
+        except (OSError, subprocess.SubprocessError):
+            _logger.debug("[proxy] could not signal KIO to reload kioslaverc", exc_info=True)
 
     def _kde_restore(self, snapshot: dict[str, str]) -> None:
         for key, value in snapshot.items():
             self._kde_write(key, value)
+        self._notify_kio()
 
     def _kde_is_enabled(self) -> bool:
         return self._kde_read().get("ProxyType", "0") == "1"
 
     # -- shared ------------------------------------------------------------
 
+    @staticmethod
+    def _normalize_kde_snapshot(values: dict[str, str]) -> dict[str, str]:
+        """Fill every managed kioslaverc key, so restores clear stale values."""
+        normalized = {key: str(values.get(key, default)) for key, default in _KDE_MANAGED_DEFAULTS.items()}
+        return normalized
+
     def _snapshot(self) -> dict[str, str]:
         if self._backend == "gnome":
             return self._gnome_snapshot()
-        return self._kde_read()
+        return self._normalize_kde_snapshot(self._kde_read())
 
     def _persist_backup(self, values: dict[str, str] | None) -> None:
         try:
@@ -222,20 +331,45 @@ class LinuxSystemProxy:
             if not self._backup_file.exists():
                 return None
             value = json.loads(self._backup_file.read_text(encoding="utf-8"))
-            return value if isinstance(value, dict) else None
+            if not isinstance(value, dict):
+                return None
+            # Backups written by older builds may hold only a subset of keys.
+            return self._normalize_kde_snapshot(value) if self._backend == "kde" else value
         except (OSError, ValueError):
             return None
 
-    def _is_lumen_proxy_value(self, value: str) -> bool:
-        """True when a stored endpoint points at Lumen's own loopback proxy."""
+    @staticmethod
+    def _endpoint_host(value: str) -> str:
+        """Extract the host from any stored proxy spelling.
+
+        Accepts KDE/libproxy URLs (``http://127.0.0.1:10808``), the legacy
+        Lumen/KDE ``127.0.0.1 10808`` form and GNOME's quoted host value.
+        """
         text = str(value or "").strip().strip("'\"")
         if not text:
-            return False
-        address = text.rsplit("=", 1)[-1].strip()
-        host = address.replace(",", " ").split(" ")[0].strip("'\"[]")
-        if ":" in host:
-            host = host.rsplit(":", 1)[0]
-        return host == PROXY_HOST
+            return ""
+        # Windows-style "proto=host:port" may appear in mixed snapshots.
+        if "=" in text:
+            text = text.rsplit("=", 1)[-1].strip()
+        parts = text.replace(",", " ").split()
+        if not parts:
+            return ""
+        token = parts[0]
+        if "://" in token:
+            token = token.split("://", 1)[1]
+        token = token.split("/", 1)[0]
+        token = token.rsplit("@", 1)[-1]
+        if token.startswith("["):
+            host = token[1:].split("]", 1)[0]
+        elif ":" in token:
+            host = token.rsplit(":", 1)[0]
+        else:
+            host = token
+        return host.strip("[]'\" ").lower()
+
+    def _is_lumen_proxy_value(self, value: str) -> bool:
+        """True when a stored endpoint points at Lumen's own loopback proxy."""
+        return self._endpoint_host(value) == PROXY_HOST
 
     def _snapshot_is_lumen_proxy(self, values: dict[str, str] | None) -> bool:
         """Detect a snapshot that already contains Lumen's own settings.
@@ -272,16 +406,18 @@ class LinuxSystemProxy:
             ):
                 values[f"{schema} host"] = "''"
             return values
-        values: dict[str, str] = {"ProxyType": "0", "NoProxyFor": ""}
-        for key in _KDE_PROXY_KEYS:
-            values[key] = ""
-        return values
+        return self._normalize_kde_snapshot({})
 
     def _restore(self, values: dict[str, str]) -> None:
         if self._backend == "gnome":
             self._gnome_restore(values)
         else:
             self._kde_restore(values)
+
+    def _matches_snapshot(self, values: dict[str, str]) -> bool:
+        """True when the desktop store currently holds exactly ``values``."""
+        current = self._snapshot()
+        return all(str(current.get(key, "")) == str(value) for key, value in values.items())
 
     def enable(
         self,
@@ -329,20 +465,26 @@ class LinuxSystemProxy:
             _logger.warning("[proxy] Linux system-proxy backup held a dead loopback proxy; resetting to direct")
             backup = self._direct_snapshot()
         self._restore(backup)
-        # A dead manual proxy breaks all networking; never leave it behind even
-        # when the desktop rejected part of the restore.
-        if self.is_enabled():
-            _logger.warning("[proxy] Linux system proxy still enabled after restore; forcing direct mode")
+        # A dead manual proxy breaks all networking; never leave it behind.
+        # An enabled foreign proxy in the backup is the user's original state,
+        # so only a restore failure or a leftover loopback endpoint is fixed.
+        restored = self._matches_snapshot(backup)
+        if not restored or self._snapshot_is_lumen_proxy(self._snapshot()):
+            _logger.warning("[proxy] Linux system proxy was not fully restored; forcing direct mode")
             self._restore(self._direct_snapshot())
-            if self.is_enabled():
+            if self.is_enabled() and not self._matches_snapshot(self._direct_snapshot()):
                 if self._backend == "gnome":
                     self._gsettings_set("org.gnome.system.proxy", "mode", "'none'")
                 else:
                     self._kde_write("ProxyType", "0")
+                    self._notify_kio()
+            restored = False
         self._persist_backup(None)
         self._backup = None
         self._applied = None
-        return not self.is_enabled()
+        # The previous state is restored; it may legitimately be an active
+        # foreign proxy, so success does not mean "proxy is now disabled".
+        return restored
 
     def is_enabled(self) -> bool:
         if not self.is_supported:
@@ -377,5 +519,6 @@ class LinuxSystemProxy:
             self._gsettings_set("org.gnome.system.proxy", "mode", "'none'")
         else:
             self._kde_write("ProxyType", "0")
+            self._notify_kio()
         self._persist_backup(None)
         self._applied = None

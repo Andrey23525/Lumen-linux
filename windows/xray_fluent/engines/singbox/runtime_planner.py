@@ -412,6 +412,14 @@ def plan_singbox_runtime(
         multiplex_enabled=multiplex_enabled,
         multiplex_concurrency=multiplex_concurrency,
     )
+    # GUI routing must be merged before the hot-switch selector: the selector
+    # inserts "direct" rules for every candidate server near the top of the
+    # table, and those rules stop the GUI block's insertion scan early. The GUI
+    # block would then land ahead of the TUN base rules (DNS hijack, local
+    # proxy routing, QUIC block), so blocked-domain routing silently degraded
+    # to the imported template's own catch-all direct rule.
+    if routing is not None:
+        apply_singbox_gui_routing(runtime_config, routing)
     clash_api_selector = ""
     clash_api_node_signatures: tuple[tuple[str, str], ...] = ()
     if enable_hot_switch:
@@ -423,8 +431,6 @@ def plan_singbox_runtime(
             multiplex_enabled=multiplex_enabled,
             multiplex_concurrency=multiplex_concurrency,
         )
-    if routing is not None:
-        apply_singbox_gui_routing(runtime_config, routing)
     _ensure_all_server_bootstrap_contracts(runtime_config)
     if native_is_endpoint:
         _ensure_endpoint_server_bootstrap_contract(runtime_config, native_proxy)

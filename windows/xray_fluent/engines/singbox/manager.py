@@ -29,6 +29,7 @@ from ...constants import (
     SINGBOX_TUN_INTERFACE_NAME,
 )
 from ...core_log_limiter import CoreLogLimiter
+from ...linux_tun_firewall import LinuxTunFirewall
 from ...path_utils import resolve_configured_path
 from ...runtime_priority import CORE_RUN_PRIORITY_FLAG
 from ...log_utils import is_routine_core_log
@@ -215,6 +216,7 @@ class SingBoxManager(QObject):
         self._exe_path: Path | None = None
         self._tun_mode = True
         self._tun_interface_name = ""
+        self._linux_tun_firewall = LinuxTunFirewall()
         # sing-box's own ready marker is a better startup boundary than a
         # separate PowerShell route/DNS probe.  The latter used to keep the UI
         # in "connecting" for several seconds after real traffic was already
@@ -447,6 +449,12 @@ class SingBoxManager(QObject):
         # A freshly killed sing-box can still hold the clash-api port; wait for it.
         self._wait_clash_api_port_released()
 
+        # UFW/firewalld drop packets coming back from the TUN interface, so the
+        # VPN would connect while every application stays offline. This runs
+        # after a previous core stopped (its stop() removes the rules).
+        if self._tun_mode:
+            self._allow_linux_tun_firewall(tun_interface_name)
+
         # Set working directory to core/ so sing-box can find wintun.dll
         core_dir = exe.parent
         self._starting = True
@@ -572,6 +580,7 @@ class SingBoxManager(QObject):
                         self._report_startup_failure(f"Cannot prepare TUN collision retry: {type(exc).__name__}")
                         return False
                     self._tun_interface_name = tun_interface_name
+                    self._allow_linux_tun_firewall(tun_interface_name)
                 self._wait_clash_api_port_released(max_wait=1.0)
                 sleep_with_events(0.15 * (attempt + 1))
                 self._starting = True
@@ -613,6 +622,7 @@ class SingBoxManager(QObject):
                 self._stop_requested = expected
         if already_stopped:
             self._join_reader()
+            self._release_linux_tun_firewall()
             return True
 
         try:
@@ -653,7 +663,41 @@ class SingBoxManager(QObject):
         # covers the rare Wintun race, while the probe delayed every hot-swap.
         self._starting = False
         self._join_reader()
+        self._release_linux_tun_firewall()
         return True
+
+    def _allow_linux_tun_firewall(self, interface_name: str) -> None:
+        """Let TUN traffic through UFW/firewalld/iptables while VPN is active."""
+        if not self._linux_tun_firewall.is_supported:
+            return
+        try:
+            allowed = self._linux_tun_firewall.enable(interface_name)
+        except Exception:
+            self.log_received.emit("[tun] firewall exception failed; TUN traffic may be blocked")
+            return
+        if allowed:
+            self.log_received.emit(f"[tun] firewall: allowed interface {interface_name}")
+        else:
+            self.log_received.emit(
+                "[tun] firewall: could not allow the TUN interface; sites may not load"
+            )
+
+    def _release_linux_tun_firewall(self) -> None:
+        if not self._linux_tun_firewall.is_supported:
+            return
+        try:
+            self._linux_tun_firewall.disable()
+        except Exception:
+            self.log_received.emit("[tun] firewall rules could not be removed")
+
+    def cleanup_stale_tun_firewall(self) -> None:
+        """Remove stale firewall rules from an interrupted TUN session."""
+        if not self._linux_tun_firewall.is_supported:
+            return
+        try:
+            self._linux_tun_firewall.cleanup_stale()
+        except Exception:
+            self.log_received.emit("[tun] stale firewall rules could not be removed")
 
     def _join_reader(self, timeout: float = 2.0) -> None:
         reader = self._reader
