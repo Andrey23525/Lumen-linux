@@ -18,6 +18,8 @@ anyhow = { workspace = true }
 parking_lot = { workspace = true }
 url = { workspace = true }
 tokio = { workspace = true }
+tempfile = "3"
+
+[target.'cfg(windows)'.dependencies]
 windows = { workspace = true }
 winreg = { workspace = true }
-tempfile = "3"

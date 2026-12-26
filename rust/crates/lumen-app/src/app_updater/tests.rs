@@ -234,6 +234,7 @@ fn portable_marker_detection() -> anyhow::Result<()> {
     Ok(())
 }
 
+#[cfg(windows)]
 #[test]
 fn target_dir_rules() -> anyhow::Result<()> {
     let root = tempfile::tempdir()?;

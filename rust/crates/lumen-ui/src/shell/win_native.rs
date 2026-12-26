@@ -311,6 +311,14 @@ fn to_wide(value: &str) -> Vec<u16> {
     value.encode_utf16().chain([0]).collect()
 }
 
+/// Native top-level window handle; on non-Windows platforms the shell uses
+/// egui/winit directly and these hooks are no-ops.
+#[cfg(windows)]
+pub type WindowHandle = windows::Win32::Foundation::HWND;
+#[cfg(not(windows))]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct WindowHandle;
+
 // ── Mica support detection (app_bridge.py is_mica_supported) ─────────────
 
 /// Read one HKCU DWORD value (the shell needs `EnableTransparency` for the
@@ -351,6 +359,11 @@ pub fn read_hkcu_dword(subkey: &str, value_name: &str) -> Option<u32> {
         let _ = RegCloseKey(key);
     }
     result.ok().ok().map(|_| data)
+}
+
+#[cfg(not(windows))]
+pub fn read_hkcu_dword(_subkey: &str, _value_name: &str) -> Option<u32> {
+    None
 }
 
 /// `is_mica_supported()`: system supports the Mica backdrop and it is enabled.
@@ -550,7 +563,7 @@ pub fn mica_ops(build: u32, dark: bool, backdrop: &str) -> Vec<MicaOp> {
 
 /// Apply a planned op sequence to a window handle (the real `_apply_mica`).
 /// DWM failures are harmless: a solid backdrop is already active.
-pub fn apply_mica_ops(hwnd: windows::Win32::Foundation::HWND, ops: &[MicaOp]) {
+pub fn apply_mica_ops(hwnd: WindowHandle, ops: &[MicaOp]) {
     #[cfg(windows)]
     {
         use windows::Win32::Graphics::Dwm::{DwmExtendFrameIntoClientArea, DwmSetWindowAttribute};
@@ -695,7 +708,7 @@ pub fn apply_mica_ops(hwnd: windows::Win32::Foundation::HWND, ops: &[MicaOp]) {
 
 /// `_apply_mica(window, dark, backdrop)`: apply the native frame colours on
 /// Windows 10 and the backdrop on Windows 11.
-pub fn apply_mica(hwnd: windows::Win32::Foundation::HWND, dark: bool, backdrop: &str) {
+pub fn apply_mica(hwnd: WindowHandle, dark: bool, backdrop: &str) {
     let Some((_, _, build)) = lumen_platform::os_info::windows_version() else {
         return;
     };
@@ -735,7 +748,7 @@ pub(super) fn cloak_tray_startup(hidden: bool) {
     }
 }
 
-pub fn find_main_window(title: &str) -> Option<windows::Win32::Foundation::HWND> {
+pub fn find_main_window(title: &str) -> Option<WindowHandle> {
     #[cfg(windows)]
     unsafe {
         use windows::Win32::Foundation::{HWND, LPARAM};
@@ -829,7 +842,7 @@ const RESIZE_BORDER: i32 = 6;
 /// provided: resize borders through `WM_NCHITTEST`, and a maximized client
 /// area that stops at the monitor work area (winit leaves it 8 px past every
 /// screen edge and over the taskbar).
-pub fn install_custom_frame(hwnd: windows::Win32::Foundation::HWND) {
+pub fn install_custom_frame(hwnd: WindowHandle) {
     #[cfg(windows)]
     unsafe {
         use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};

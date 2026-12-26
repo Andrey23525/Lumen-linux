@@ -28,9 +28,11 @@ thiserror = { workspace = true }
 anyhow = { workspace = true }
 caseless = "0.2.2"
 parking_lot = { workspace = true }
-windows = { workspace = true }
-winreg = { workspace = true }
 tempfile = "3"
 
 [build-dependencies]
 sha2.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows = { workspace = true }
+winreg = { workspace = true }

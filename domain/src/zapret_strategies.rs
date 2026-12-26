@@ -612,11 +612,11 @@ mod tests {
     /// where the installed `zapret/` tree is absent).
     fn shipped_catalog_dir() -> PathBuf {
         PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../../../windows/zapret/strategy_catalogs/winws2")
+            .join("../windows/zapret/strategy_catalogs/winws2")
     }
 
     fn shipped_bin_dir() -> PathBuf {
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../windows/zapret/bin")
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../windows/zapret/bin")
     }
 
     fn write_catalog(dir: &Path, transport: &str, text: &str, local: &str) {

@@ -25,7 +25,6 @@ pub mod subscription_refresh_timer;
 pub mod subscription_service;
 pub mod subscription_worker;
 pub mod signature_service;
-#[cfg(windows)]
 pub mod single_instance;
 pub mod transition_engine;
 pub mod update_service;

@@ -12,9 +12,15 @@ pub mod process_conflicts;
 pub mod process_traffic_collector;
 #[cfg(windows)]
 pub mod proxy_manager;
+#[cfg(not(windows))]
+#[path = "proxy_manager_linux.rs"]
+pub mod proxy_manager;
 pub mod route_leases;
 pub mod runtime_priority;
 #[cfg(windows)]
+pub mod single_instance;
+#[cfg(not(windows))]
+#[path = "single_instance_linux.rs"]
 pub mod single_instance;
 pub mod startup;
 pub mod subprocess;

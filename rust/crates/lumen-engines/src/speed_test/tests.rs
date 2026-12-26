@@ -24,6 +24,7 @@ fn test_node(id: &str, scheme: &str, outbound: Value) -> Node {
     }
 }
 
+#[cfg(windows)]
 #[test]
 fn probes_never_fall_back_to_tun_for_unprepared_hosts() {
     let worker = SpeedTestWorker::new(vec![], "xray.exe");

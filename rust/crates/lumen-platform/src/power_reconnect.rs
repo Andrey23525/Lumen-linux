@@ -8,7 +8,22 @@
 
 use std::time::{Duration, Instant};
 
+#[cfg(windows)]
 use windows::Win32::UI::WindowsAndMessaging::MSG;
+
+#[cfg(windows)]
+pub type Wparam = Wparam;
+#[cfg(not(windows))]
+#[derive(Default, Clone, Copy)]
+pub struct Wparam(pub usize);
+
+#[cfg(not(windows))]
+#[derive(Default, Clone, Copy)]
+pub struct MSG {
+    pub message: u32,
+    pub wParam: Wparam,
+}
+
 
 pub const WM_POWERBROADCAST: u32 = 0x0218;
 pub const WM_QUERYENDSESSION: u32 = 0x0011;
@@ -92,7 +107,14 @@ pub fn native_message(message: *const MSG) -> Option<(u32, usize)> {
     // SAFETY: Qt hands the filter a pointer to the live MSG for this event,
     // exactly like the Python `ctypes.cast` contract.
     let native = unsafe { &*message };
-    Some((native.message, native.wParam.0))
+    #[cfg(windows)]
+    {
+        return Some((native.message, native.wParam.0));
+    }
+    #[cfg(not(windows))]
+    {
+        return Some((native.message, native.wParam.0));
+    }
 }
 
 /// Return whether the current session should be restored after resume.
@@ -475,7 +497,7 @@ mod tests {
         let mut filter = WindowsPowerEventFilter::new(&mut controller);
         let mut raw = MSG::default();
         raw.message = WM_POWERBROADCAST;
-        raw.wParam = windows::Win32::Foundation::WPARAM(PBT_APMRESUMESUSPEND as usize);
+        raw.wParam = Wparam(PBT_APMRESUMESUSPEND as usize);
         let handled = filter.native_event_filter(b"windows_generic_MSG", &raw);
         assert!(!handled);
         assert!(!filter.state.armed);
@@ -490,7 +512,7 @@ mod tests {
         let mut filter = WindowsPowerEventFilter::new(&mut controller);
         let mut raw = MSG::default();
         raw.message = 0x0201; // WM_LBUTTONDOWN
-        raw.wParam = windows::Win32::Foundation::WPARAM(PBT_APMRESUMEAUTOMATIC as usize);
+        raw.wParam = Wparam(PBT_APMRESUMEAUTOMATIC as usize);
         let handled = filter.native_event_filter(b"windows_generic_MSG", &raw);
         assert!(!handled);
         assert!(!filter.state.armed);
@@ -507,7 +529,7 @@ mod tests {
         filter.schedule(30_000);
         let mut raw = MSG::default();
         raw.message = WM_POWERBROADCAST;
-        raw.wParam = windows::Win32::Foundation::WPARAM(PBT_APMRESUMEAUTOMATIC as usize);
+        raw.wParam = Wparam(PBT_APMRESUMEAUTOMATIC as usize);
         filter.native_event_filter(b"windows_generic_MSG", &raw);
         assert_eq!(filter.state.attempts, 1);
         assert!(filter.timer_is_active());
@@ -541,7 +563,7 @@ mod tests {
 
         filter.controller.system_shutdown = false;
         raw.message = WM_ENDSESSION;
-        raw.wParam = windows::Win32::Foundation::WPARAM(1);
+        raw.wParam = Wparam(1);
         filter.native_event_filter(b"windows_generic_MSG", &raw);
         assert!(filter.controller.system_shutdown);
         assert_eq!(filter.controller.stopped, vec![(true, true)]);
@@ -558,7 +580,7 @@ mod tests {
         assert!(filter.controller.system_shutdown);
 
         raw.message = WM_ENDSESSION;
-        raw.wParam = windows::Win32::Foundation::WPARAM(0);
+        raw.wParam = Wparam(0);
         filter.native_event_filter(b"windows_generic_MSG", &raw);
         assert!(!filter.controller.system_shutdown);
         assert!(filter.controller.desired_connected);
@@ -571,12 +593,12 @@ mod tests {
         let mut filter = WindowsPowerEventFilter::new(&mut controller);
         let mut raw = MSG::default();
         raw.message = WM_POWERBROADCAST;
-        raw.wParam = windows::Win32::Foundation::WPARAM(PBT_APMSUSPEND as usize);
+        raw.wParam = Wparam(PBT_APMSUSPEND as usize);
         let handled = filter.native_event_filter(b"windows_generic_MSG", &raw);
         assert!(!handled);
         assert!(filter.state.armed);
 
-        raw.wParam = windows::Win32::Foundation::WPARAM(PBT_APMRESUMESUSPEND as usize);
+        raw.wParam = Wparam(PBT_APMRESUMESUSPEND as usize);
         filter.native_event_filter(b"windows_generic_MSG", &raw);
         assert!(filter.timer_is_active());
         filter.close();

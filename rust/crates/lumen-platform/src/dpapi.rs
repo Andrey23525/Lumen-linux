@@ -1,10 +1,13 @@
 //! Windows DPAPI (crypt32) protect/unprotect with optional entropy.
 
+#[cfg(windows)]
 use windows::Win32::Foundation::{LocalFree, HLOCAL};
+#[cfg(windows)]
 use windows::Win32::Security::Cryptography::{
     CryptProtectData, CryptUnprotectData, CRYPTPROTECT_UI_FORBIDDEN, CRYPT_INTEGER_BLOB,
 };
 
+#[cfg(windows)]
 fn blob(data: &[u8]) -> CRYPT_INTEGER_BLOB {
     CRYPT_INTEGER_BLOB {
         cbData: data.len() as u32,
@@ -12,6 +15,7 @@ fn blob(data: &[u8]) -> CRYPT_INTEGER_BLOB {
     }
 }
 
+#[cfg(windows)]
 pub fn protect(data: &[u8], entropy: &[u8]) -> anyhow::Result<Vec<u8>> {
     let input = blob(data);
     let ent = blob(entropy);
@@ -33,6 +37,7 @@ pub fn protect(data: &[u8], entropy: &[u8]) -> anyhow::Result<Vec<u8>> {
     }
 }
 
+#[cfg(windows)]
 pub fn unprotect(data: &[u8], entropy: &[u8]) -> anyhow::Result<Vec<u8>> {
     let input = blob(data);
     let ent = blob(entropy);
@@ -52,4 +57,16 @@ pub fn unprotect(data: &[u8], entropy: &[u8]) -> anyhow::Result<Vec<u8>> {
         let _ = LocalFree(Some(HLOCAL(out.pbData as *mut _)));
         Ok(bytes)
     }
+}
+
+/// Windows DPAPI is unavailable outside Windows; match the Python client's
+/// identity fallback so existing Linux profiles keep loading.
+#[cfg(not(windows))]
+pub fn protect(data: &[u8], _entropy: &[u8]) -> anyhow::Result<Vec<u8>> {
+    Ok(data.to_vec())
+}
+
+#[cfg(not(windows))]
+pub fn unprotect(data: &[u8], _entropy: &[u8]) -> anyhow::Result<Vec<u8>> {
+    Ok(data.to_vec())
 }

@@ -31,11 +31,13 @@ prost = { workspace = true }
 thiserror = { workspace = true }
 anyhow = { workspace = true }
 parking_lot = { workspace = true }
-windows = { workspace = true }
 percent-encoding = { workspace = true }
-winreg = { workspace = true }
 tempfile = "3"
 
 [dev-dependencies]
 # Enable the planner's fixture overrides only when building tests.
 lumen-engines = { path = ".", features = ["test-support"] }
+
+[target.'cfg(windows)'.dependencies]
+windows = { workspace = true }
+winreg = { workspace = true }

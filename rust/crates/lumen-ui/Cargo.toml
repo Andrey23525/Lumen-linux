@@ -30,13 +30,13 @@ reqwest = { workspace = true }
 url = { workspace = true }
 anyhow = { workspace = true }
 parking_lot = { workspace = true }
-windows = { workspace = true }
 tray-icon = { workspace = true }
 muda = { workspace = true }
 arboard = { version = "3.7", default-features = false }
 qrcode = { workspace = true }
 
 [target.'cfg(windows)'.dependencies]
+windows = { workspace = true }
 egui-winit = { version = "0.37", default-features = false, features = ["arboard"] }
 memmap2 = "0.9"
 

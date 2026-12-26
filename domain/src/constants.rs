@@ -227,13 +227,16 @@ pub fn app_icon_path() -> PathBuf {
 fn cargo_resources_require_a_lumen_checkout() {
     let repo = tempfile::tempdir().unwrap();
     let windows = repo.path().join("windows");
-    let rust = repo.path().join("rust");
+    let domain = repo.path().join("domain");
+    let ui = repo.path().join("rust/crates/lumen-ui");
     std::fs::create_dir(&windows).unwrap();
-    assert_eq!(checkout_resources(&rust.join("target/debug")), None);
-    std::fs::create_dir_all(rust.join("crates/lumen-ui")).unwrap();
-    std::fs::write(rust.join("crates/lumen-ui/Cargo.toml"), "").unwrap();
+    assert_eq!(checkout_resources(&repo.path().join("target/debug")), None);
+    std::fs::create_dir_all(&domain).unwrap();
+    std::fs::write(domain.join("Cargo.toml"), "").unwrap();
+    std::fs::create_dir_all(&ui).unwrap();
+    std::fs::write(ui.join("Cargo.toml"), "").unwrap();
     for path in ["target/debug", "target/release", "target/x86_64-pc-windows-msvc/debug"] {
-        assert_eq!(checkout_resources(&rust.join(path)), Some(windows.clone()));
+        assert_eq!(checkout_resources(&repo.path().join(path)), Some(windows.clone()));
     }
-    assert_eq!(checkout_resources(&rust.join("dist/Lumen")), None);
+    assert_eq!(checkout_resources(&repo.path().join("dist/Lumen")), None);
 }
