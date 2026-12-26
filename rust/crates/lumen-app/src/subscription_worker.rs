@@ -5,9 +5,9 @@ pub(crate) use negotiation::merge_subscription_reasons;
 
 use std::collections::BTreeMap;
 
-use lumen_core::models::AppSettings;
-use lumen_core::secret_scrubber::scrub_text;
-use lumen_core::subscription::response::SubscriptionResponse;
+use lumen_domain::models::AppSettings;
+use lumen_domain::secret_scrubber::scrub_text;
+use lumen_domain::subscription::response::SubscriptionResponse;
 use serde_json::Value;
 use tokio::sync::{mpsc, watch};
 
@@ -297,7 +297,7 @@ mod tests {
         else {
             panic!("expected an HTTP failure");
         };
-        let mut state = lumen_core::models::AppState {
+        let mut state = lumen_domain::models::AppState {
             subscriptions: vec![serde_json::json!({"url": url, "id": "sub", "etag": "cached"})],
             ..Default::default()
         };

@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use anyhow::{Result, ensure};
-use lumen_core::config::json_document::{config_has_proxy_outbound, format_json_error_message};
+use lumen_domain::config::json_document::{config_has_proxy_outbound, format_json_error_message};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 

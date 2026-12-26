@@ -10,12 +10,12 @@ use super::{
     ensure_list, is_falsy_json, json_str_field, json_str_or, lower_trim, py_int_or,
     SS_PROTECT_METHOD,
 };
-use lumen_core::config::multiplex::apply_xray_multiplex;
-use lumen_core::config::proxy_chain::{apply_xray_proxy_chain, ProxyChain};
-use lumen_core::config::xray_fragments::apply_xray_final_fragment;
-use lumen_core::constants::PROXY_HOST;
-use lumen_core::models::Node;
-use lumen_core::openvpn_normalization::normalize_openvpn_outbound;
+use lumen_domain::config::multiplex::apply_xray_multiplex;
+use lumen_domain::config::proxy_chain::{apply_xray_proxy_chain, ProxyChain};
+use lumen_domain::config::xray_fragments::apply_xray_final_fragment;
+use lumen_domain::constants::PROXY_HOST;
+use lumen_domain::models::Node;
+use lumen_domain::openvpn_normalization::normalize_openvpn_outbound;
 
 pub const APP_XRAY_SIDECAR_RELAY_INBOUND_TAG: &str = "__app_hybrid_relay_in";
 pub const APP_XRAY_SIDECAR_PROTECT_OUTBOUND_TAG: &str = "__app_hybrid_protect_out";

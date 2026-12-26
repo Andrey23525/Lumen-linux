@@ -6,14 +6,14 @@ use std::pin::Pin;
 use std::sync::{LazyLock, OnceLock};
 
 use caseless::default_case_fold_str;
-use lumen_core::link_parser::{
+use lumen_domain::link_parser::{
     MAX_IMPORT_BYTES, is_happ_auto_placeholder, normalize_node_outbound, parse_links_text,
     validate_node_outbound,
 };
-use lumen_core::models::Node;
-use lumen_core::paths::get_install_id;
-use lumen_core::pyjson;
-use lumen_core::subscription::{
+use lumen_domain::models::Node;
+use lumen_domain::paths::get_install_id;
+use lumen_domain::pyjson;
+use lumen_domain::subscription::{
     fetcher::{SubscriptionFetcherError, SubscriptionHttpPayload, fetch_subscription_http},
     request::{
         ClientProfile, SubscriptionSource, client_profiles, decode_percent, happ_windows_profile,
@@ -831,8 +831,8 @@ mod tests {
         assert_eq!(calls.len(), 2);
         for (_, profile, headers) in calls.iter() {
             assert_eq!(profile, "Lumen");
-            assert_eq!(headers["user-agent"], format!("Lumen-Subscription/Windows-{}", lumen_core::constants::APP_VERSION));
-            assert_eq!(headers["x-hwid"], lumen_core::models::DEFAULT_SUBSCRIPTION_HWID);
+            assert_eq!(headers["user-agent"], format!("Lumen-Subscription/Windows-{}", lumen_domain::constants::APP_VERSION));
+            assert_eq!(headers["x-hwid"], lumen_domain::models::DEFAULT_SUBSCRIPTION_HWID);
         }
     }
 

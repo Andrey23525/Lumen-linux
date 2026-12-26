@@ -3,8 +3,8 @@
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
-use lumen_core::constants::{DEFAULT_HTTP_PORT, DEFAULT_SOCKS_PORT};
-use lumen_core::traffic_history::ProcessStatsUpdate;
+use lumen_domain::constants::{DEFAULT_HTTP_PORT, DEFAULT_SOCKS_PORT};
+use lumen_domain::traffic_history::ProcessStatsUpdate;
 use lumen_engines::singbox::manager::SingBoxManager;
 use lumen_engines::xray::operations::OperationsController;
 use lumen_platform::process_traffic_collector::reset_connection_tracking;
@@ -16,8 +16,8 @@ use crate::live_metrics_worker::{
     LiveMetricsOptions, LiveMetricsSample, LiveMetricsWorker, MetricsMode, MetricsProfile,
 };
 
-use lumen_core::models::RoutingSettings;
-use lumen_core::routing_presets::{ROUTING_PRESET_GLOBAL, build_routing_preset, preset_requires_regional_geodata};
+use lumen_domain::models::RoutingSettings;
+use lumen_domain::routing_presets::{ROUTING_PRESET_GLOBAL, build_routing_preset, preset_requires_regional_geodata};
 
 impl ConnectionRuntime {
     pub(crate) fn effective_routing(&self, saved: &RoutingSettings) -> RoutingSettings {

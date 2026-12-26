@@ -45,8 +45,8 @@ use std::time::{Duration, Instant};
 
 use egui::{Align2, Color32, CornerRadius, FontId, Rect, Sense, Vec2};
 use lumen_app::single_instance::{ActivationReceiver, InstanceActivation, Launch, launch};
-use lumen_core::constants::APP_NAME;
-use lumen_core::i18n::tr;
+use lumen_domain::constants::APP_NAME;
+use lumen_domain::i18n::tr;
 use lumen_platform::power_reconnect::WM_ENDSESSION;
 use lumen_platform::startup::{is_process_elevated, relaunch_as_admin};
 
@@ -160,7 +160,7 @@ pub fn run() -> i32 {
         };
 
     let mut declined = false;
-    if let Err(error) = lumen_core::constants::prepare_data_dir_with(|| {
+    if let Err(error) = lumen_domain::constants::prepare_data_dir_with(|| {
         declined = !confirm_local_copy();
         !declined
     }) {
@@ -182,7 +182,7 @@ pub fn run() -> i32 {
         return 1;
     }
     let diagnostics = startup_diagnostics::StartupDiagnostics::install(
-        &lumen_core::constants::log_dir(),
+        &lumen_domain::constants::log_dir(),
     );
     let mut bridge = AppBridge::new();
     diagnostics.report_previous();
@@ -679,7 +679,7 @@ impl ShellApp {
             if is_process_elevated() {
                 match file_drop::install(hwnd) {
                     Ok(receiver) => self.native_file_drops = Some(receiver),
-                    Err(error) => lumen_core::logging::get_logger("app")
+                    Err(error) => lumen_domain::logging::get_logger("app")
                         .warning(format!("Could not enable file drops for the elevated window: {error}")),
                 }
             }
@@ -1580,8 +1580,8 @@ fn routing_items(values: Vec<serde_json::Value>) -> Vec<RoutingPresetItem> {
     values
         .iter()
         .map(|value| RoutingPresetItem {
-            id: lumen_core::models::str_field(value, "id"),
-            name: lumen_core::models::str_field(value, "name"),
+            id: lumen_domain::models::str_field(value, "id"),
+            name: lumen_domain::models::str_field(value, "name"),
         })
         .collect()
 }
@@ -1772,34 +1772,34 @@ mod tests {
     }
 
     /// test_single_instance_activation.test_should_start_in_tray_conditions —
-    /// the shared decoder lives in lumen-core; keep the shell contract pinned.
+    /// the shared decoder lives in lumen-domain; keep the shell contract pinned.
     #[test]
     fn should_start_in_tray_conditions() {
         let link = "lumen://add";
         let args =
             |values: &[&str]| -> Vec<String> { values.iter().map(|s| s.to_string()).collect() };
-        assert!(lumen_core::deeplinks::should_start_in_tray(
+        assert!(lumen_domain::deeplinks::should_start_in_tray(
             &args(&["Lumen.exe", "--tray"]),
             ""
         ));
-        assert!(lumen_core::deeplinks::should_start_in_tray(
+        assert!(lumen_domain::deeplinks::should_start_in_tray(
             &args(&["--tray"]),
             ""
         ));
-        assert!(!lumen_core::deeplinks::should_start_in_tray(
+        assert!(!lumen_domain::deeplinks::should_start_in_tray(
             &args(&["Lumen.exe"]),
             ""
         ));
-        assert!(!lumen_core::deeplinks::should_start_in_tray(&args(&[]), ""));
-        assert!(!lumen_core::deeplinks::should_start_in_tray(
+        assert!(!lumen_domain::deeplinks::should_start_in_tray(&args(&[]), ""));
+        assert!(!lumen_domain::deeplinks::should_start_in_tray(
             &args(&["Lumen.exe", "--tray", "--relaunched"]),
             ""
         ));
-        assert!(!lumen_core::deeplinks::should_start_in_tray(
+        assert!(!lumen_domain::deeplinks::should_start_in_tray(
             &args(&["Lumen.exe", "--tray", "--relaunch-as-admin"]),
             ""
         ));
-        assert!(!lumen_core::deeplinks::should_start_in_tray(
+        assert!(!lumen_domain::deeplinks::should_start_in_tray(
             &args(&["Lumen.exe", "--tray"]),
             link
         ));
@@ -1831,7 +1831,7 @@ mod tests {
         let message = "\u{0414}\u{0440}\u{0443}\u{0433}\u{043E}\u{0439} \u{044D}\u{043A}\u{0437}\u{0435}\u{043C}\u{043F}\u{043B}\u{044F}\u{0440} Lumen \u{0443}\u{0436}\u{0435} \u{0437}\u{0430}\u{043F}\u{0443}\u{0449}\u{0435}\u{043D}, \u{043D}\u{043E} \u{043D}\u{0435} \u{043E}\u{0442}\u{0432}\u{0435}\u{0447}\u{0430}\u{0435}\u{0442}.\n\n\u{0417}\u{0430}\u{043A}\u{0440}\u{043E}\u{0439}\u{0442}\u{0435} Lumen \u{0447}\u{0435}\u{0440}\u{0435}\u{0437} \u{0437}\u{043D}\u{0430}\u{0447}\u{043E}\u{043A} \u{0432} \u{043E}\u{0431}\u{043B}\u{0430}\u{0441}\u{0442}\u{0438} \u{0443}\u{0432}\u{0435}\u{0434}\u{043E}\u{043C}\u{043B}\u{0435}\u{043D}\u{0438}\u{0439} \u{0438}\u{043B}\u{0438} \u{0414}\u{0438}\u{0441}\u{043F}\u{0435}\u{0442}\u{0447}\u{0435}\u{0440} \u{0437}\u{0430}\u{0434}\u{0430}\u{0447}, \u{0437}\u{0430}\u{0442}\u{0435}\u{043C} \u{0437}\u{0430}\u{043F}\u{0443}\u{0441}\u{0442}\u{0438}\u{0442}\u{0435} \u{044D}\u{0442}\u{0443} \u{043A}\u{043E}\u{043F}\u{0438}\u{044E} \u{0441}\u{043D}\u{043E}\u{0432}\u{0430}.";
         assert!(message.contains("\u{0414}\u{0438}\u{0441}\u{043F}\u{0435}\u{0442}\u{0447}\u{0435}\u{0440} \u{0437}\u{0430}\u{0434}\u{0430}\u{0447}"));
         assert_eq!(
-            lumen_core::deeplinks::find_lumen_deep_link(&[
+            lumen_domain::deeplinks::find_lumen_deep_link(&[
                 "Lumen.exe".to_string(),
                 "lumen://add?url=x".to_string()
             ]),

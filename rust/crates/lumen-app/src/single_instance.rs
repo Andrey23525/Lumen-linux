@@ -1,6 +1,6 @@
 //! Launcher-facing Lumen activation and deep-link delivery.
 
-use lumen_core::deeplinks::{
+use lumen_domain::deeplinks::{
     MAX_DEEP_LINK_LENGTH, encode_instance_message, find_lumen_deep_link, parse_instance_message,
     should_start_in_tray,
 };

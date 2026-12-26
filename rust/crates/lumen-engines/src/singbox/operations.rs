@@ -10,8 +10,8 @@ use std::time::{Duration, Instant};
 use regex::Regex;
 use serde_json::{Value, json};
 
-use lumen_core::models::Node;
-use lumen_core::models::utc_now_iso;
+use lumen_domain::models::Node;
+use lumen_domain::models::utc_now_iso;
 use lumen_platform::windows_network::wait_for_adapters_gone;
 
 use crate::singbox::clash_api::{ClashApiError, SelectorSwitchResult, SingboxClashApiClient};
@@ -827,7 +827,7 @@ mod tests {
     use std::collections::VecDeque;
     use std::path::{Path, PathBuf};
 
-    use lumen_core::models::{AppSettings, RoutingSettings};
+    use lumen_domain::models::{AppSettings, RoutingSettings};
 
     use crate::xray::operations::{ActiveSessionView, SessionCapture, XrayRuntimeConfigView};
 

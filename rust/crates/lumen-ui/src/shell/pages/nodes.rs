@@ -13,7 +13,7 @@ use egui::{
     TextEdit, Ui,
 };
 use egui_extras::{Column, TableBuilder};
-use lumen_core::i18n::tr;
+use lumen_domain::i18n::tr;
 use serde_json::{Value, json};
 
 use super::{PageContext, flag, node_editor::NodeEditor, search_field};
@@ -1520,7 +1520,7 @@ mod tests {
     #[test]
     fn paste_imports_a_node_copy_exports_it_and_search_keeps_paste() {
         let dir = tempfile::tempdir().unwrap();
-        let storage = lumen_core::storage::StateStorage::new(dir.path().join("test.enc"));
+        let storage = lumen_domain::storage::StateStorage::new(dir.path().join("test.enc"));
         let controller = lumen_app::app_controller::AppController::with_data_root(storage, dir.path());
         let mut bridge = AppBridge::with_controller(controller);
         let runtime = bridge.runtime_handle();
@@ -1557,13 +1557,13 @@ mod tests {
 
     #[test]
     fn only_primary_drag_selects_rows_until_release() {
-        let storage = lumen_core::storage::StateStorage::new(
+        let storage = lumen_domain::storage::StateStorage::new(
             std::env::temp_dir().join(format!("lumen-table-test-{}.enc", uuid::Uuid::new_v4())),
         );
         let controller = lumen_app::app_controller::AppController::with_storage(storage);
         let mut bridge = AppBridge::with_controller(controller);
         let nodes = ["one", "two", "three", "four"].map(|id| {
-            let mut node = lumen_core::models::Node::new();
+            let mut node = lumen_domain::models::Node::new();
             node.id = id.into();
             node.name = id.into();
             node
@@ -1693,7 +1693,7 @@ mod tests {
     fn dragging_the_header_writes_the_manual_layout_on_release() {
         let path =
             std::env::temp_dir().join(format!("lumen-table-test-{}.enc", uuid::Uuid::new_v4()));
-        let storage = lumen_core::storage::StateStorage::new(path);
+        let storage = lumen_domain::storage::StateStorage::new(path);
         let controller = lumen_app::app_controller::AppController::with_storage(storage);
         let mut bridge = AppBridge::with_controller(controller);
         let mut page = NodesPage::default();

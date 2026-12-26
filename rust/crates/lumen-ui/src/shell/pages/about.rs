@@ -4,7 +4,7 @@ use egui::{
     Align, Color32, RichText, ScrollArea, TextureHandle,
     Ui, Vec2, vec2,
 };
-use lumen_core::i18n::tr;
+use lumen_domain::i18n::tr;
 
 use super::PageContext;
 use super::fluent_button;

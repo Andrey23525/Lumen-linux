@@ -10,7 +10,7 @@ use std::path::Path;
 
 use serde_json::Value;
 
-use lumen_core::models::{AppSettings, Node, RoutingSettings, utc_now_iso};
+use lumen_domain::models::{AppSettings, Node, RoutingSettings, utc_now_iso};
 use lumen_platform::network_route_context::get_windows_default_route_context;
 use lumen_platform::windows_network::wait_for_adapters_gone;
 

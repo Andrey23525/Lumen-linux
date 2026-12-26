@@ -6,7 +6,7 @@ use egui::{
     Align, Color32, FontId, Id, Key, Layout, Modifiers, Rect, ScrollArea, Sense,
     Ui, pos2, vec2,
 };
-use lumen_core::i18n::tr;
+use lumen_domain::i18n::tr;
 
 use super::{PageContext, flag, node_editor::NodeEditor, search_field};
 use crate::shell::motion;

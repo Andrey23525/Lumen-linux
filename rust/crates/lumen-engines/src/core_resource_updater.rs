@@ -24,18 +24,18 @@ use tokio::io::AsyncWriteExt;
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
 
-use lumen_core::component_compatibility::ensure_component_compatible;
-use lumen_core::constants::{singbox_path_default, xray_path_default};
-pub use lumen_core::geodata_resources::GEODATA_METADATA_NAME;
-use lumen_core::geodata_resources::{
+use lumen_domain::component_compatibility::ensure_component_compatible;
+use lumen_domain::constants::{singbox_path_default, xray_path_default};
+pub use lumen_domain::geodata_resources::GEODATA_METADATA_NAME;
+use lumen_domain::geodata_resources::{
     SINGBOX_BINARY_RULE_SETS, active_user_geodata_dir, regional_singbox_rule_sets,
     singbox_rule_set_dir, user_geodata_dir,
 };
-use lumen_core::http_utils::get_update_response;
-use lumen_core::models::{int_field, str_field};
-use lumen_core::path_utils::resolve_configured_path;
-use lumen_core::pyjson;
-use lumen_core::zip_utils::safe_extract_zip;
+use lumen_domain::http_utils::get_update_response;
+use lumen_domain::models::{int_field, str_field};
+use lumen_domain::path_utils::resolve_configured_path;
+use lumen_domain::pyjson;
+use lumen_domain::zip_utils::safe_extract_zip;
 use lumen_platform::subprocess::{hidden_command, check_core};
 
 use crate::discord_proxy_manager::{

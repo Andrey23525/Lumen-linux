@@ -570,7 +570,7 @@ fn direct_masque_requires_lumen_compatible_core() {
 }
 
 #[test]
-fn direct_masque_compatibility_accepts_lumen_core() {
+fn direct_masque_compatibility_accepts_lumen_domain() {
     assert_eq!(direct_masque_version_error("1.13.14-extended-2.5.1-lumen.1"), "");
     assert_eq!(direct_masque_version_error("1.13.14-lumen.1"), "");
 }

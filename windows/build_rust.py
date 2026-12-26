@@ -14,18 +14,19 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import build_qml as packaging
-from scripts.stage_lumen_cores import WORKERS
+from scripts.stage_lumen_domains import WORKERS
 
-RUST_DIR = packaging.REPO_ROOT / "rust"
+WORKSPACE_ROOT = packaging.REPO_ROOT
+RUST_DIR = WORKSPACE_ROOT / "rust"
 DIST_DIR = RUST_DIR / "dist"
 
 
 def read_rust_version() -> str:
     """The native client's own version: `[workspace.package] version`."""
-    manifest = tomllib.loads((RUST_DIR / "Cargo.toml").read_text(encoding="utf-8"))
+    manifest = tomllib.loads((WORKSPACE_ROOT / "Cargo.toml").read_text(encoding="utf-8"))
     version = manifest.get("workspace", {}).get("package", {}).get("version")
     if not version:
-        raise RuntimeError("workspace.package.version not found in rust/Cargo.toml")
+        raise RuntimeError("workspace.package.version not found in Cargo.toml")
     return str(version)
 
 
@@ -83,12 +84,12 @@ def build_executable(work: Path, version: str) -> Path:
     env = {**os.environ, "LUMEN_BUILD_VERSION": version, "LUMEN_PYTHON": sys.executable}
     packaging._run(
         ["cargo", "rustc", "--locked", "--release", "-p", "lumen-ui", "--bin", "Lumen",
-         "--target-dir", str(RUST_DIR / "target"), "--", "-C", f"link-arg={resources}",
+         "--target-dir", str(WORKSPACE_ROOT / "target"), "--", "-C", f"link-arg={resources}",
          "-C", "link-arg=/MANIFEST:NO"],
-        cwd=str(RUST_DIR),
+        cwd=str(WORKSPACE_ROOT),
         env=env,
     )
-    return RUST_DIR / "target" / "release" / "Lumen.exe"
+    return WORKSPACE_ROOT / "target" / "release" / "Lumen.exe"
 
 
 def stage_release(executable: Path, app_dir: Path) -> None:

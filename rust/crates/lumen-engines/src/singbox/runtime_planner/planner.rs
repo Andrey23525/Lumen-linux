@@ -29,14 +29,14 @@ use super::{
     APP_SINGBOX_HYBRID_PROTECT_INBOUND_TAG, SS_PROTECT_METHOD,
 };
 use crate::singbox::document::ParsedSingboxDocument;
-use lumen_core::config::proxy_chain::{CHAIN_MAIN_TAG, ProxyChain};
-use lumen_core::config::runtime_security::{
+use lumen_domain::config::proxy_chain::{CHAIN_MAIN_TAG, ProxyChain};
+use lumen_domain::config::runtime_security::{
     clamp_singbox_local_inbounds, generate_local_proxy_credentials, strip_singbox_proxy_inbounds,
 };
-use lumen_core::constants::{PROXY_HOST, SS_PROTECT_PORT_END, SS_PROTECT_PORT_START, SINGBOX_XRAY_RELAY_PORT};
-use lumen_core::models::{Node, RoutingSettings};
-use lumen_core::routing_runtime::apply_singbox_gui_routing;
-use lumen_core::wireguard_normalization::normalize_singbox_wireguard_endpoints;
+use lumen_domain::constants::{PROXY_HOST, SS_PROTECT_PORT_END, SS_PROTECT_PORT_START, SINGBOX_XRAY_RELAY_PORT};
+use lumen_domain::models::{Node, RoutingSettings};
+use lumen_domain::routing_runtime::apply_singbox_gui_routing;
+use lumen_domain::wireguard_normalization::normalize_singbox_wireguard_endpoints;
 
 /// Python `SingboxXraySidecarPlan`.
 #[derive(Debug, Clone)]
@@ -121,8 +121,8 @@ impl Default for PlanRuntimeOptions<'_> {
             tun_mtu: 9000,
             tun_endpoint_independent_nat: false,
             tun_block_quic: true,
-            local_socks_port: lumen_core::constants::DEFAULT_SOCKS_PORT as i64,
-            local_http_port: lumen_core::constants::DEFAULT_HTTP_PORT as i64,
+            local_socks_port: lumen_domain::constants::DEFAULT_SOCKS_PORT as i64,
+            local_http_port: lumen_domain::constants::DEFAULT_HTTP_PORT as i64,
             proxy_auth_username: String::new(),
             proxy_auth_password: String::new(),
             preferred_relay_port: 0,

@@ -7,8 +7,8 @@
 use base64::Engine;
 use serde_json::{Map, Value, json};
 
-use lumen_core::models::Node;
-use lumen_core::pyjson;
+use lumen_domain::models::Node;
+use lumen_domain::pyjson;
 
 // Option lists — identical to ui/node_edit_dialog.py module constants.
 pub const FINGERPRINTS: [&str; 11] = [
@@ -6024,7 +6024,7 @@ pub fn build_node_updates(node: &Node, fields: &Map<String, Value>) -> Result<Va
 
 /// Python `json.JSONDecodeError.msg` (the human-readable part of the message).
 fn py_json_error_message(source: &str, error: &serde_json::Error) -> String {
-    lumen_core::pyjson::decode_error_msg(source).unwrap_or_else(|| {
+    lumen_domain::pyjson::decode_error_msg(source).unwrap_or_else(|| {
         let text = error.to_string();
         match text.find(" at line") {
             Some(index) => text[..index].to_string(),

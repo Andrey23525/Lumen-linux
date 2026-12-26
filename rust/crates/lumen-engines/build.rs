@@ -5,7 +5,7 @@ fn main() {
     if !cfg!(windows) || std::env::var_os("CARGO_CFG_WINDOWS").is_none() {
         return;
     }
-    let helper = "../../../windows/scripts/stage_lumen_cores.py";
+    let helper = "../../../windows/scripts/stage_lumen_domains.py";
     println!("cargo:rerun-if-changed={helper}");
     println!("cargo:rerun-if-env-changed=LUMEN_BUILD_VERSION");
     println!("cargo:rerun-if-env-changed=LUMEN_PYTHON");

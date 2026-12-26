@@ -1,7 +1,7 @@
 //! Selected-server checks before the connection starts either core.
 
-use lumen_core::link_parser::{py_int_or, py_str_or, py_truthy, validate_node_outbound};
-use lumen_core::models::{AppSettings, Node};
+use lumen_domain::link_parser::{py_int_or, py_str_or, py_truthy, validate_node_outbound};
+use lumen_domain::models::{AppSettings, Node};
 use lumen_engines::singbox::config_builder::build_singbox_outbound;
 use serde_json::{Map, Value};
 

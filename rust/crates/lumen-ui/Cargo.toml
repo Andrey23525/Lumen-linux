@@ -9,7 +9,7 @@ path = "src/main.rs"
 
 [dependencies]
 unicode-segmentation = "1"
-lumen-core = { workspace = true }
+lumen-domain = { workspace = true }
 lumen-platform = { workspace = true }
 lumen-engines = { workspace = true }
 lumen-app = { workspace = true }

@@ -1,7 +1,7 @@
 //! QR export dialog shared by server views.
 
 use egui::{Color32, ColorImage, Context, TextureHandle, TextureOptions};
-use lumen_core::i18n::tr;
+use lumen_domain::i18n::tr;
 use qrcode::{Color, EcLevel, QrCode};
 
 use crate::shell::theme::Theme;

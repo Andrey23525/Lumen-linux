@@ -10,9 +10,9 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use anyhow::{Context, Result, bail, ensure};
-use lumen_core::constants::{XRAY_GITHUB_RELEASES_API, xray_path_default};
-use lumen_core::http_utils::get_update_response;
-use lumen_core::path_utils::resolve_configured_path;
+use lumen_domain::constants::{XRAY_GITHUB_RELEASES_API, xray_path_default};
+use lumen_domain::http_utils::get_update_response;
+use lumen_domain::path_utils::resolve_configured_path;
 use parking_lot::Mutex;
 use tokio::io::AsyncWriteExt;
 use tokio::sync::{mpsc, oneshot, watch};

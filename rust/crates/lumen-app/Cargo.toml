@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 
 [dependencies]
-lumen-core = { workspace = true }
+lumen-domain = { workspace = true }
 lumen-platform = { workspace = true }
 lumen-engines = { workspace = true }
 serde = { workspace = true }

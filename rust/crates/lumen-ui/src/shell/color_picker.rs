@@ -13,7 +13,7 @@ use egui::{
     Pos2, Rect, Sense, Stroke, StrokeKind, TextEdit, TextureHandle, TextureOptions, Ui, pos2,
     vec2,
 };
-use lumen_core::i18n::tr;
+use lumen_domain::i18n::tr;
 
 use super::theme::{Theme, hex_color, semibold};
 use super::widgets::{ButtonKind, FluentButton};

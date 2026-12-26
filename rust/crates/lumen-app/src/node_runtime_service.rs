@@ -3,11 +3,11 @@
 use std::collections::{BTreeMap, btree_map::Entry};
 use std::future::Future;
 
-use lumen_core::country_flags::{detect_country, resolve_countries};
-use lumen_core::link_parser::{
+use lumen_domain::country_flags::{detect_country, resolve_countries};
+use lumen_domain::link_parser::{
     normalize_node_outbound, py_str_or, repair_node_outbound_from_link, validate_node_outbound,
 };
-use lumen_core::models::{AppSettings, Node};
+use lumen_domain::models::{AppSettings, Node};
 use tokio::task::JoinHandle;
 
 pub use lumen_engines::singbox::runtime_planner::{
@@ -266,11 +266,11 @@ mod tests {
     #[test]
     fn core_preference_matrix_matches_python() {
         const PBK: &str = "Z84J2IelR9ch3k8VtlVhhs5ycBUlXA7wHBWcBrjqnAw";
-        let both = lumen_core::link_parser::parse_single(&format!(
+        let both = lumen_domain::link_parser::parse_single(&format!(
             "vless://11111111-2222-3333-4444-555555555555@nl.example.net:443?security=reality&sni=www.microsoft.com&fp=chrome&pbk={PBK}&sid=a1&type=tcp#nl"
         ))
         .unwrap();
-        let singbox_only = lumen_core::link_parser::parse_single(
+        let singbox_only = lumen_domain::link_parser::parse_single(
             "hysteria2://11111111-2222-3333-4444-555555555555@pl.example.net:8443?sni=pl.example.net#pl",
         )
         .unwrap();

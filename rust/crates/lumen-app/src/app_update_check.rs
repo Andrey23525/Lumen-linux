@@ -3,10 +3,10 @@
 use std::path::Path;
 
 use anyhow::{Result, anyhow, ensure};
-use lumen_core::constants::{APP_VERSION, base_dir};
-use lumen_core::http_utils::{get_update_response, read_body_limited};
-use lumen_core::models::{bool_field, int_field, str_field};
-use lumen_core::update_checker::is_https_url;
+use lumen_domain::constants::{APP_VERSION, base_dir};
+use lumen_domain::http_utils::{get_update_response, read_body_limited};
+use lumen_domain::models::{bool_field, int_field, str_field};
+use lumen_domain::update_checker::is_https_url;
 use lumen_engines::xray::core_updater::is_newer;
 use serde_json::Value;
 

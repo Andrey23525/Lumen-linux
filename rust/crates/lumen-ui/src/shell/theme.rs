@@ -1834,7 +1834,7 @@ fn icon_font_candidates() -> Vec<PathBuf> {
         }
     }
     paths.push(
-        lumen_core::constants::assets_dir()
+        lumen_domain::constants::assets_dir()
             .join("fonts")
             .join("SegoeIcons.ttf"),
     );

@@ -6,8 +6,8 @@
 //! Set `LUMEN_PARITY_DUMP=<file>` to write the Rust output of mismatches;
 //! `gen_editor_corpus.py --case N` prints Python's side.
 
-use lumen_core::models::Node;
-use lumen_core::pyjson::dumps_compact_sorted_ascii;
+use lumen_domain::models::Node;
+use lumen_domain::pyjson::dumps_compact_sorted_ascii;
 use lumen_ui::view_models::node_edit_helpers::{
     build_node_updates, load_node_edit_fields, new_node_edit_fields, normalized_node_export_link,
 };

@@ -54,7 +54,7 @@ from xray_fluent.engines.xray.config_builder import build_xray_config  # noqa: E
 from xray_fluent.models import AppSettings, Node, RoutingSettings  # noqa: E402
 from xray_fluent.routing_presets import BUILT_IN_ROUTING_PRESET_IDS, build_routing_preset  # noqa: E402
 
-PARSER_FIXTURE = ROOT / "rust" / "crates" / "lumen-core" / "tests" / "fixtures" / "parser_parity.json"
+PARSER_FIXTURE = ROOT / "domain" / "tests" / "fixtures" / "parser_parity.json"
 FIXTURE = ROOT / "rust" / "crates" / "lumen-engines" / "tests" / "fixtures" / "config_parity.json"
 TEMPLATE = ROOT / "windows" / "data" / "templates" / "sing-box" / "default.json"
 

@@ -164,10 +164,12 @@ fn checkout_resources(bin: &Path) -> Option<PathBuf> {
     // Both target/debug and target/<target-triple>/debug are supported.
     let target = bin.ancestors().skip(1).take(2).find(|p| p.ends_with("target"))?;
     let workspace = target.parent()?;
-    if !workspace.ends_with("rust") || !workspace.join("crates/lumen-ui/Cargo.toml").is_file() {
+    if !workspace.join("domain/Cargo.toml").is_file()
+        || !workspace.join("rust/crates/lumen-ui/Cargo.toml").is_file()
+    {
         return None;
     }
-    let windows = workspace.parent()?.join("windows");
+    let windows = workspace.join("windows");
     windows.is_dir().then_some(windows)
 }
 
@@ -183,7 +185,7 @@ pub fn grouped_cores_dir() -> PathBuf {
         resource_root().join("core/lumen-cores")
     } else {
         let profile = base_dir().file_name().unwrap();
-        resource_root().parent().unwrap().join("rust/target").join(profile).join("lumen-cores")
+        resource_root().parent().unwrap().join("target").join(profile).join("lumen-cores")
     }
 }
 

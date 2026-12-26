@@ -4,7 +4,7 @@ use egui::{
     Align, Align2, Color32, Context, FontId, Frame, Id, Layout, Modal, Rect, ScrollArea, Sense,
     Stroke, TextEdit, Ui, Vec2, pos2, vec2,
 };
-use lumen_core::i18n::tr;
+use lumen_domain::i18n::tr;
 use serde_json::{Map, Value, json};
 
 use crate::shell::theme::Theme;

@@ -16,7 +16,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 CORES = ROOT / "windows" / "core"
-OUTPUT = ROOT / "rust" / "target" / os.environ.get("PROFILE", "debug") / "lumen-cores"
+OUTPUT = ROOT / "target" / os.environ.get("PROFILE", "debug") / "lumen-cores"
 WORKERS = (
     ("sing-box", "sing-box-extended/sing-box.exe", "libcronet.dll"),
     ("Xray", "xray.exe", "wintun.dll"),

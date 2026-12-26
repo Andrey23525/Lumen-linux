@@ -17,9 +17,9 @@ use super::{
     dial_value_mut, ensure_list, is_falsy_json, is_singbox_endpoint, is_domain_name, json_str_field,
     lower_trim, replace_or_append_tagged, DialPath,
 };
-use lumen_core::config::proxy_chain::{CHAIN_FRONT_TAG, CHAIN_MAIN_TAG, ProxyChain};
-use lumen_core::constants::SINGBOX_CLASH_API_SELECTOR;
-use lumen_core::models::Node;
+use lumen_domain::config::proxy_chain::{CHAIN_FRONT_TAG, CHAIN_MAIN_TAG, ProxyChain};
+use lumen_domain::constants::SINGBOX_CLASH_API_SELECTOR;
+use lumen_domain::models::Node;
 
 /// Result of `_apply_singbox_proxy_chain`: the inserted front hop (the only one
 /// dialed directly, needing the server bootstrap contract) and whether an exit
@@ -233,10 +233,10 @@ fn write_sorted_value(out: &mut String, value: &Value) {
             if number.is_i64() || number.is_u64() {
                 out.push_str(&number.to_string());
             } else {
-                out.push_str(&lumen_core::pyjson::float_repr(number.as_f64().unwrap_or(0.0)));
+                out.push_str(&lumen_domain::pyjson::float_repr(number.as_f64().unwrap_or(0.0)));
             }
         }
-        Value::String(text) => lumen_core::pyjson::write_string(out, text, true),
+        Value::String(text) => lumen_domain::pyjson::write_string(out, text, true),
         Value::Array(items) => {
             out.push('[');
             for (index, item) in items.iter().enumerate() {
@@ -255,7 +255,7 @@ fn write_sorted_value(out: &mut String, value: &Value) {
                 if index > 0 {
                     out.push(',');
                 }
-                lumen_core::pyjson::write_string(out, key, true);
+                lumen_domain::pyjson::write_string(out, key, true);
                 out.push(':');
                 write_sorted_value(out, &map[*key]);
             }

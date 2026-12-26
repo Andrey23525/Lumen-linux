@@ -10,7 +10,7 @@ use super::{
     ensure_dict, ensure_list, ensure_map_list, is_dhcp_auto_dns, is_domain_name, ip_is_private,
     json_str, json_str_field, lower_trim, py_str_list_item, replace_or_append_tagged,
 };
-use lumen_core::models::{Node, RoutingSettings};
+use lumen_domain::models::{Node, RoutingSettings};
 
 pub const DEFAULT_DIRECT_DNS_SERVER: &str = "1.1.1.1";
 pub const DEFAULT_DIRECT_DNS_TYPE: &str = "https";

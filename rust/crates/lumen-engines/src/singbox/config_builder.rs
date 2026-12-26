@@ -12,13 +12,13 @@ use base64::engine::DecodePaddingMode;
 use base64::{alphabet, Engine as _};
 use serde_json::{json, Map, Value};
 
-use lumen_core::config::multiplex::apply_singbox_multiplex;
-use lumen_core::models::Node;
-use lumen_core::openvpn_import::openvpn_requires_user_auth;
-use lumen_core::openvpn_normalization::{
+use lumen_domain::config::multiplex::apply_singbox_multiplex;
+use lumen_domain::models::Node;
+use lumen_domain::openvpn_import::openvpn_requires_user_auth;
+use lumen_domain::openvpn_normalization::{
     normalize_openvpn_outbound, openvpn_private_key_is_encrypted,
 };
-use lumen_core::wireguard_normalization::normalize_wireguard_endpoint;
+use lumen_domain::wireguard_normalization::normalize_wireguard_endpoint;
 
 use crate::singbox::runtime_planner::{
     is_falsy_json, json_str_or, lower_trim, py_int, py_int_or, py_str_list_item as py_str,
@@ -2287,7 +2287,7 @@ pub fn normalize_certificate_public_key_pins(value: &Value) -> Result<Vec<String
             let padded = format!("{compact}{}", "=".repeat(padding));
             match python_standard_decode_strict(&padded) {
                 Ok(decoded) => decoded,
-                Err(_) => match lumen_core::pybase64::py_a2b_base64(padded.as_bytes(), true) {
+                Err(_) => match lumen_domain::pybase64::py_a2b_base64(padded.as_bytes(), true) {
                     Ok(decoded) => decoded,
                     Err(_) => {
                         bail!("Certificate public-key SHA-256 must be Base64 or 64-digit hex")
@@ -2328,7 +2328,7 @@ pub fn to_bool(value: &Value) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use lumen_core::models::Node;
+    use lumen_domain::models::Node;
 
     fn node_with(outbound: Value) -> Node {
         let mut node = Node::new();

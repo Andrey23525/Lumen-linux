@@ -3,7 +3,7 @@
 //! deletion (`deleteGroupDialog`) and moving servers (`BulkEditDialog`).
 
 use egui::{Align, Context, FontId, Layout, ScrollArea, Sense, TextEdit, Ui, pos2, vec2};
-use lumen_core::i18n::tr;
+use lumen_domain::i18n::tr;
 use serde_json::{Value, json};
 
 use super::{NodesPage, field, subscription};

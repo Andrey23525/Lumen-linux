@@ -13,9 +13,9 @@ use std::net::{IpAddr, SocketAddr};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use lumen_core::config::build_xray_config;
-use lumen_core::models::{AppSettings, Node, RoutingSettings};
-use lumen_core::pyjson::dumps_compact_sorted_ascii;
+use lumen_domain::config::build_xray_config;
+use lumen_domain::models::{AppSettings, Node, RoutingSettings};
+use lumen_domain::pyjson::dumps_compact_sorted_ascii;
 use lumen_engines::singbox::config_builder::build_singbox_outbound;
 use lumen_engines::singbox::document::parse_singbox_document;
 use lumen_engines::singbox::runtime_planner::{
@@ -242,7 +242,7 @@ fn rust_runtime_configs_match_python_on_the_whole_corpus() -> anyhow::Result<()>
     }
     let escaped_root = json_path_prefix(&root);
     assert!(
-        lumen_core::constants::set_base_dir(root),
+        lumen_domain::constants::set_base_dir(root),
         "base dir already fixed"
     );
     let template = template_path();

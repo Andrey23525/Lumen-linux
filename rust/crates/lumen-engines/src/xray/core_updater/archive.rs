@@ -3,8 +3,8 @@ use std::io::{self, Read, Seek};
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail, ensure};
-use lumen_core::component_compatibility::ensure_component_compatible;
-use lumen_core::zip_utils::safe_extract_zip;
+use lumen_domain::component_compatibility::ensure_component_compatible;
+use lumen_domain::zip_utils::safe_extract_zip;
 use sha2::{Digest, Sha256};
 use tempfile::{Builder, TempDir};
 use zip::ZipArchive;

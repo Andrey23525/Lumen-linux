@@ -5,7 +5,7 @@
 use std::path::{Path, PathBuf};
 
 use anyhow::Result;
-use lumen_core::constants::{SINGBOX_DEFAULT_CONFIG_NAME, XRAY_DEFAULT_CONFIG_NAME, data_dir};
+use lumen_domain::constants::{SINGBOX_DEFAULT_CONFIG_NAME, XRAY_DEFAULT_CONFIG_NAME, data_dir};
 use serde_json::Value;
 
 use crate::app_controller::{AppController, AppEvent};
@@ -655,7 +655,7 @@ impl AppController {
                 .get_node_by_id(Some(&node_id))
                 .ok_or_else(|| String::new())?;
             let routing = self.runtime_routing();
-            let cfg = lumen_core::config::xray_builder::build_xray_config(
+            let cfg = lumen_domain::config::xray_builder::build_xray_config(
                 &node,
                 &routing.to_dict(),
                 &settings.to_dict(),

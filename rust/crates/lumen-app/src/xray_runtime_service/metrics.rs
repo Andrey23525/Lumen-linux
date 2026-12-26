@@ -1,9 +1,9 @@
 use std::collections::{HashMap, HashSet};
 
 use anyhow::{Context, Result};
-use lumen_core::config::runtime_security::clamp_xray_local_inbounds;
-use lumen_core::constants::{DEFAULT_DISCORD_SOCKS_PORT, PROXY_HOST};
-use lumen_core::models::{AppSettings, str_field};
+use lumen_domain::config::runtime_security::clamp_xray_local_inbounds;
+use lumen_domain::constants::{DEFAULT_DISCORD_SOCKS_PORT, PROXY_HOST};
+use lumen_domain::models::{AppSettings, str_field};
 use serde_json::{Value, json};
 
 use crate::runtime_introspection::{

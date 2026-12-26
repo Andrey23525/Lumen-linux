@@ -4,14 +4,14 @@
 //! labels, routing rule import and Happ/Incy decryption. The inputs are every
 //! call the Python test suite makes plus corpus-wide synthetic calls.
 
-use lumen_core::country_flags::{detect_country, get_flag_emoji};
-use lumen_core::crypt::{decrypt_happ_link, decrypt_incy_link, is_happ_crypt_link, is_happ_link, is_incy_crypt_link, is_incy_link};
-use lumen_core::log_utils::{classify_log_level, clean_log_text, parse_log_line};
-use lumen_core::models::Node;
-use lumen_core::node_transport::node_transport;
-use lumen_core::routing_rule_import::{normalize_routing_address, parse_routing_rules, split_routing_addresses};
-use lumen_core::secret_scrubber::scrub_text;
-use lumen_core::zapret_server_scope::node_transports;
+use lumen_domain::country_flags::{detect_country, get_flag_emoji};
+use lumen_domain::crypt::{decrypt_happ_link, decrypt_incy_link, is_happ_crypt_link, is_happ_link, is_incy_crypt_link, is_incy_link};
+use lumen_domain::log_utils::{classify_log_level, clean_log_text, parse_log_line};
+use lumen_domain::models::Node;
+use lumen_domain::node_transport::node_transport;
+use lumen_domain::routing_rule_import::{normalize_routing_address, parse_routing_rules, split_routing_addresses};
+use lumen_domain::secret_scrubber::scrub_text;
+use lumen_domain::zapret_server_scope::node_transports;
 use serde_json::{Value, json};
 
 fn text(value: &Value) -> String {

@@ -68,10 +68,10 @@ def main() -> int:
     lines += ["", "## Differential corpora", "",
               "| Corpus | Rust test | Cases |", "| --- | --- | ---: |"]
     for fixture, test in (
-        ("crates/lumen-core/tests/fixtures/parser_parity.json", "lumen-core tests/parser_parity.rs"),
+        ("../domain/tests/fixtures/parser_parity.json", "domain tests/parser_parity.rs"),
         ("crates/lumen-engines/tests/fixtures/config_parity.json", "lumen-engines tests/config_parity.rs"),
         ("crates/lumen-ui/tests/fixtures/editor_parity.json", "lumen-ui tests/editor_parity.rs"),
-        ("crates/lumen-core/tests/fixtures/helper_parity.json", "lumen-core tests/helper_parity.rs"),
+        ("../domain/tests/fixtures/helper_parity.json", "domain tests/helper_parity.rs"),
     ):
         data = json.loads((ROOT / fixture).read_text(encoding="utf-8"))
         lines.append(f"| `{Path(fixture).name}` | {test} | {len(data['cases'])} |")

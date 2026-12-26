@@ -29,7 +29,7 @@ sys.path.insert(0, str(ROOT / "windows"))
 from xray_fluent.models import Node  # noqa: E402
 from xray_fluent.qml_app.bridge import node_edit_helpers as helpers  # noqa: E402
 
-PARSER_FIXTURE = ROOT / "rust" / "crates" / "lumen-core" / "tests" / "fixtures" / "parser_parity.json"
+PARSER_FIXTURE = ROOT / "domain" / "tests" / "fixtures" / "parser_parity.json"
 FIXTURE = ROOT / "rust" / "crates" / "lumen-ui" / "tests" / "fixtures" / "editor_parity.json"
 EDITS = [
     {},

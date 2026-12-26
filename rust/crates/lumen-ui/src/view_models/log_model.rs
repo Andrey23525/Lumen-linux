@@ -3,7 +3,7 @@
 
 use std::collections::VecDeque;
 
-use lumen_core::log_utils::{LogEntry, parse_log_line};
+use lumen_domain::log_utils::{LogEntry, parse_log_line};
 
 /// Python `LogModel` (QAbstractListModel) as a plain struct.
 #[derive(Default)]

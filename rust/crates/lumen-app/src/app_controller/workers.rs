@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, HashSet};
 use std::time::Duration;
 
-use lumen_core::models::Node;
+use lumen_domain::models::Node;
 use tokio::sync::oneshot;
 
 use crate::app_controller::{AppController, AppEvent, DelayedAction, ResourceUpdateEntry};
@@ -19,7 +19,7 @@ impl AppController {
         &mut self,
         f: impl FnOnce(
             &mut crate::worker_service::WorkerService,
-            &mut lumen_core::models::AppState,
+            &mut lumen_domain::models::AppState,
             TestConnection<'_>,
         ) -> T,
     ) -> T {
@@ -233,7 +233,7 @@ impl AppController {
         } else {
             None
         };
-        let region = lumen_core::routing_presets::normalize_regional_preset(
+        let region = lumen_domain::routing_presets::normalize_regional_preset(
             region.unwrap_or(self.state.settings.regional_preset.as_str()),
         );
         let options = lumen_engines::core_resource_updater::ResourceUpdateOptions {
@@ -415,7 +415,7 @@ impl AppController {
                     continue;
                 };
                 if node.country_code.is_empty() {
-                    let code = lumen_core::country_flags::detect_country(&node.name, &node.server);
+                    let code = lumen_domain::country_flags::detect_country(&node.name, &node.server);
                     if !code.is_empty() {
                         node.country_code = code;
                         self.timers.country_detect.changed = true;

@@ -1,6 +1,6 @@
 //! Coordinates Xray update workers with the connection transition loop.
 
-use lumen_core::models::AppSettings;
+use lumen_domain::models::AppSettings;
 use lumen_engines::xray::core_updater::{
     XrayCoreUpdateEvent, XrayCoreUpdateOptions, XrayCoreUpdateResult, XrayCoreUpdateStatus,
     XrayCoreUpdateWorker,

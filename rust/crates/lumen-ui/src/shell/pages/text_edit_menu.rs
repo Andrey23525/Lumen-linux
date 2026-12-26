@@ -1,7 +1,7 @@
 //! Shared editing context menu for egui text fields and read-only text.
 
 use egui::{Button, Event, Key, Response, TextEdit, Ui, text::CCursorRange};
-use lumen_core::i18n::tr;
+use lumen_domain::i18n::tr;
 
 pub(super) fn show(
     ui: &mut Ui,

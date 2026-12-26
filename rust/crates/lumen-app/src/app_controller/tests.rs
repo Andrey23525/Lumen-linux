@@ -28,7 +28,7 @@ async fn shell_driver_preserves_controller_events_across_iterations() {
 /// temp profile roots, system proxy disabled so no registry writes happen.
 pub(crate) fn test_controller() -> (AppController, tempfile::TempDir) {
     let root = tempdir().expect("temp root");
-    let storage = lumen_core::storage::StateStorage::new(root.path().join("state.json"));
+    let storage = lumen_domain::storage::StateStorage::new(root.path().join("state.json"));
     let mut controller = AppController::with_data_root(storage, root.path());
     controller.state.settings.enable_system_proxy = false;
     (controller, root)
@@ -334,15 +334,15 @@ fn effective_http_proxy_url_quotes_credentials_and_uses_the_live_port() {
 fn classify_log_routes_domains_and_levels() {
     let (controller, _root) = test_controller();
     let (domain, level) = controller.classify_log("[auto-switch] switching");
-    assert_eq!(domain, lumen_core::logging::TRAFFIC_LOGGER_NAME);
-    assert_eq!(level, lumen_core::logging::Level::Info);
+    assert_eq!(domain, lumen_domain::logging::TRAFFIC_LOGGER_NAME);
+    assert_eq!(level, lumen_domain::logging::Level::Info);
     let (domain, level) = controller.classify_log("[xray-error] boom");
-    assert_eq!(domain, lumen_core::logging::CORE_LOGGER_NAME);
-    assert_eq!(level, lumen_core::logging::Level::Error);
+    assert_eq!(domain, lumen_domain::logging::CORE_LOGGER_NAME);
+    assert_eq!(level, lumen_domain::logging::Level::Error);
     let (domain, _level) = controller.classify_log("[metrics] sampled");
-    assert_eq!(domain, lumen_core::logging::TRAFFIC_LOGGER_NAME);
+    assert_eq!(domain, lumen_domain::logging::TRAFFIC_LOGGER_NAME);
     let (domain, _) = controller.classify_log("plain line");
-    assert_eq!(domain, lumen_core::logging::APP_LOGGER_NAME);
+    assert_eq!(domain, lumen_domain::logging::APP_LOGGER_NAME);
 }
 
 #[test]
@@ -415,7 +415,7 @@ async fn save_queue_writes_the_snapshot_in_the_background() {
 
 #[test]
 fn lock_state_machine_follows_the_python_semantics() {
-    use lumen_core::security::create_password_hash;
+    use lumen_domain::security::create_password_hash;
     let (mut controller, _root) = test_controller();
     controller.load_state = LoadState::Loaded;
 
@@ -449,7 +449,7 @@ impl AppController {
 #[test]
 fn xray_proxy_hot_swap_is_rejected_when_selected_node_requires_singbox() {
     let (mut controller, _root) = test_controller();
-    let node = lumen_core::models::Node {
+    let node = lumen_domain::models::Node {
         id: "hy2".into(),
         scheme: "hysteria2".into(),
         server: "example.com".into(),

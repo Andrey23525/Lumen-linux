@@ -4,11 +4,11 @@ use std::net::Ipv4Addr;
 use std::path::PathBuf;
 
 use anyhow::{Context, Result, ensure};
-use lumen_core::config::xray_inbounds::build_xray_sniffing;
-use lumen_core::constants::xray_path_default;
-use lumen_core::models::{AppSettings, RoutingSettings};
-use lumen_core::path_utils::resolve_configured_path;
-use lumen_core::routing_runtime::canonical_ip_network;
+use lumen_domain::config::xray_inbounds::build_xray_sniffing;
+use lumen_domain::constants::xray_path_default;
+use lumen_domain::models::{AppSettings, RoutingSettings};
+use lumen_domain::path_utils::resolve_configured_path;
+use lumen_domain::routing_runtime::canonical_ip_network;
 use lumen_platform::network_route_context::WindowsDefaultRouteContext;
 use serde_json::{Map, Value, json};
 

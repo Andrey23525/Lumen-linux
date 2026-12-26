@@ -7,10 +7,10 @@ use std::sync::{
 };
 
 use chrono::Local;
-use lumen_core::constants::{APP_VERSION, DIAGNOSTICS_UPLOAD_URL, log_dir};
-use lumen_core::diagnostics::{DiagnosticsError, EngineVersionProbe, export_diagnostics_in};
-use lumen_core::diagnostics_uploader::{get_upload_epoch, upload_bundle, uploads_allowed};
-use lumen_core::models::AppState;
+use lumen_domain::constants::{APP_VERSION, DIAGNOSTICS_UPLOAD_URL, log_dir};
+use lumen_domain::diagnostics::{DiagnosticsError, EngineVersionProbe, export_diagnostics_in};
+use lumen_domain::diagnostics_uploader::{get_upload_epoch, upload_bundle, uploads_allowed};
+use lumen_domain::models::AppState;
 use lumen_engines::singbox::manager::get_singbox_version;
 use lumen_engines::xray::manager::get_xray_version;
 use serde_json::Value;

@@ -4,9 +4,9 @@ use std::sync::LazyLock;
 use std::time::Duration;
 
 use anyhow::{Result, ensure};
-use lumen_core::http_utils::get_update_response;
-use lumen_core::models::{bool_field, str_field, str_or};
-use lumen_core::update_checker::{check_update, is_https_url};
+use lumen_domain::http_utils::get_update_response;
+use lumen_domain::models::{bool_field, str_field, str_or};
+use lumen_domain::update_checker::{check_update, is_https_url};
 use regex::Regex;
 use serde_json::Value;
 

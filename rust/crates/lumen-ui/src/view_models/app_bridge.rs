@@ -29,29 +29,29 @@ use tokio::sync::broadcast;
 
 use lumen_app::app_controller::{AppController, AppEvent, ControllerTask, LiveMetricsEvent};
 use lumen_app::profile_service::ProfileEditResult;
-use lumen_core::bounded_logs::LogRing;
-use lumen_core::constants::{
+use lumen_domain::bounded_logs::LogRing;
+use lumen_domain::constants::{
     APP_VERSION, DEFAULT_DISCORD_SOCKS_PORT, DEFAULT_HTTP_PORT, DEFAULT_SOCKS_PORT,
     ONBOARDING_REVISION, RECOMMENDED_VPN_URL, SPEED_TEST_MAX_CONCURRENCY, singbox_path_default,
     xray_path_default,
 };
-use lumen_core::country_flags::{detect_country, get_flag_emoji};
-use lumen_core::i18n::{
+use lumen_domain::country_flags::{detect_country, get_flag_emoji};
+use lumen_domain::i18n::{
     active_catalog, active_map, available_languages, language_name, set_language, tr, translate_dynamic,
 };
-use lumen_core::models::{AppSettings, Node, RoutingSettings, normalize_core_preference};
-use lumen_core::process_presets::PROCESS_PRESETS;
-use lumen_core::release_notes::{LEGACY_PROFILE_VERSION, is_upgrade, notes_between, version_key};
-use lumen_core::routing_presets::{
+use lumen_domain::models::{AppSettings, Node, RoutingSettings, normalize_core_preference};
+use lumen_domain::process_presets::PROCESS_PRESETS;
+use lumen_domain::release_notes::{LEGACY_PROFILE_VERSION, is_upgrade, notes_between, version_key};
+use lumen_domain::routing_presets::{
     BUILT_IN_ROUTING_PRESET_IDS, is_internal_preset_rule, normalize_regional_preset,
     regional_routing_preset_ids,
 };
-use lumen_core::routing_rule_import::{
+use lumen_domain::routing_rule_import::{
     normalize_routing_address, parse_routing_rules, split_routing_addresses,
 };
-use lumen_core::service_presets::SERVICE_PRESETS;
-use lumen_core::warp_generator::WARP_GROUP;
-use lumen_core::zapret_strategies as strategies;
+use lumen_domain::service_presets::SERVICE_PRESETS;
+use lumen_domain::warp_generator::WARP_GROUP;
+use lumen_domain::zapret_strategies as strategies;
 use lumen_platform::process_conflicts::{scan_network_conflicts, terminate_scanned_conflicts};
 use lumen_platform::startup::is_process_elevated;
 use lumen_platform::win_process_list::list_running_executables;
@@ -339,7 +339,7 @@ fn subscription_group_name(row: &Value) -> String {
         .find(|s| !s.is_empty()).unwrap_or("Default").to_owned()
 }
 
-fn remaining_source(state: &lumen_core::models::AppState, recent: &[String]) -> (String, String) {
+fn remaining_source(state: &lumen_domain::models::AppState, recent: &[String]) -> (String, String) {
     let mut sources: Vec<_> = state.subscriptions.iter().map(|row| {
         (subscription_group_name(row), row["id"].as_str().unwrap_or_default().to_owned())
     }).collect();
@@ -358,7 +358,7 @@ fn remaining_source(state: &lumen_core::models::AppState, recent: &[String]) -> 
 
 #[test]
 fn deletion_restores_the_most_recent_surviving_source() {
-    let mut state = lumen_core::models::AppState::default();
+    let mut state = lumen_domain::models::AppState::default();
     state.subscriptions.push(serde_json::json!({"group":"Sub","id":"s"}));
     state.manual_groups.push("Work".into());
     let history = ["Sub".into(), "Work".into(), "Gone".into()];
@@ -1356,7 +1356,7 @@ impl AppBridge {
                     && !node.name.to_lowercase().contains(&text)
                     && !node.server.to_lowercase().contains(&text)
                     && !node.group.to_lowercase().contains(&text)
-                    && !lumen_core::node_transport::node_transport(node)
+                    && !lumen_domain::node_transport::node_transport(node)
                         .to_lowercase()
                         .contains(&text)
                 {
@@ -1383,9 +1383,9 @@ impl AppBridge {
             "group" => items.sort_by(|a, b| a.group.to_lowercase().cmp(&b.group.to_lowercase())),
             "scheme" => items.sort_by(|a, b| a.scheme.to_lowercase().cmp(&b.scheme.to_lowercase())),
             "transport" => items.sort_by(|a, b| {
-                lumen_core::node_transport::node_transport(a)
+                lumen_domain::node_transport::node_transport(a)
                     .to_lowercase()
-                    .cmp(&lumen_core::node_transport::node_transport(b).to_lowercase())
+                    .cmp(&lumen_domain::node_transport::node_transport(b).to_lowercase())
             }),
             "ping" => items.sort_by(|a, b| {
                 let key = |node: &Node| {
@@ -1496,7 +1496,7 @@ impl AppBridge {
             .unwrap_or(-1);
         self.selected_protocol = node
             .as_ref()
-            .map(lumen_core::node_transport::node_protocol_label)
+            .map(lumen_domain::node_transport::node_protocol_label)
             .unwrap_or_default();
         self.selected_source = {
             let controller = self.controller.lock();
@@ -1604,7 +1604,7 @@ impl AppBridge {
                 );
                 return;
             }
-            let entry = lumen_core::log_utils::parse_log_line(&localized, None);
+            let entry = lumen_domain::log_utils::parse_log_line(&localized, None);
             if entry.message != entry.details {
                 let summary = self.localize(&entry.message);
                 let details = self.localize(&entry.details);
@@ -2450,7 +2450,7 @@ impl AppBridge {
                 let client = builder.build().unwrap_or_default();
                 tokio::select! {
                     _ = cancelled => None,
-                    result = lumen_core::warp_generator::generate_warp_nodes(&client, None, None) => Some(result),
+                    result = lumen_domain::warp_generator::generate_warp_nodes(&client, None, None) => Some(result),
                 }
             });
             if let Some(result) = result {
@@ -2469,7 +2469,7 @@ impl AppBridge {
 
     /// Python `_on_warp_generated` — runs on the controller owner via
     /// [`Self::emit_forward_warp_result`].
-    fn on_warp_generated(&mut self, result: Option<lumen_core::warp_generator::WarpResult>) {
+    fn on_warp_generated(&mut self, result: Option<lumen_domain::warp_generator::WarpResult>) {
         self.warp_cancel.take();
         self.warp_generating
             .store(false, std::sync::atomic::Ordering::Release);
@@ -3087,7 +3087,7 @@ impl AppBridge {
         // Python compares `Path(value).resolve()`, so a relative path such as
         // `core/sing-box-extended/sing-box.exe` (resolved against the app
         // folder) still counts as the default.
-        let absolute = lumen_core::constants::base_dir().join(&value);
+        let absolute = lumen_domain::constants::base_dir().join(&value);
         let key = |path: &Path| path.to_string_lossy().replace('/', "\\").to_lowercase();
         if key(&absolute) == key(default_path) {
             return default_display;
@@ -3213,12 +3213,12 @@ impl AppBridge {
     }
 
     pub fn preview_backup(&self, path: &Path, password: &str)
-        -> Result<lumen_core::models::AppState, lumen_core::storage::StateLoadError>
+        -> Result<lumen_domain::models::AppState, lumen_domain::storage::StateLoadError>
     {
         self.controller.lock().preview_backup(path, password)
     }
 
-    pub fn restore_backup(&mut self, state: lumen_core::models::AppState, restore_windows: bool) -> bool {
+    pub fn restore_backup(&mut self, state: lumen_domain::models::AppState, restore_windows: bool) -> bool {
         if !self.controller.lock().restore_backup(state, restore_windows) {
             return false;
         }
@@ -4406,7 +4406,7 @@ impl AppBridge {
         let (front, exit) = {
             let controller = self.controller.lock();
             for node in &controller.state.nodes {
-                if lumen_core::config::proxy_chain::is_full_config_node(node) {
+                if lumen_domain::config::proxy_chain::is_full_config_node(node) {
                     continue;
                 }
                 options.push((node.id.clone(), Self::node_option_label(Some(node))));
@@ -4440,7 +4440,7 @@ impl AppBridge {
         let mut settings = controller.state.settings.clone();
         settings.proxy_chain_enabled = true;
         let main = controller.selected_node();
-        let chain = lumen_core::config::proxy_chain::resolve_proxy_chain(
+        let chain = lumen_domain::config::proxy_chain::resolve_proxy_chain(
             &settings.to_dict(),
             &controller.state.nodes,
             main.as_ref(),
@@ -5607,8 +5607,8 @@ impl AppBridge {
         json!({
             "id": node.id,
             "name": if node.name.is_empty() { node.server.clone() } else { node.name.clone() },
-            "protocol": lumen_core::node_transport::node_protocol_label(node),
-            "transport": lumen_core::node_transport::node_transport(node),
+            "protocol": lumen_domain::node_transport::node_protocol_label(node),
+            "transport": lumen_domain::node_transport::node_transport(node),
             "server": node.server,
             "port": node.port,
             "security": match security.as_str() {
@@ -5732,7 +5732,7 @@ impl AppBridge {
             }
             controller
                 .save_xray_config_text(
-                    &lumen_core::pyjson::dumps(&payload, false, Some(2)),
+                    &lumen_domain::pyjson::dumps(&payload, false, Some(2)),
                     Some(&path),
                 )
                 .map_err(|error| error.to_string())?;
@@ -5879,7 +5879,7 @@ impl AppBridge {
 
     /// Python `handleDeepLink`.
     pub fn handle_deep_link(&mut self, value: &str) -> bool {
-        match lumen_core::deeplinks::parse_lumen_deep_link(value) {
+        match lumen_domain::deeplinks::parse_lumen_deep_link(value) {
             Err(_error) => {
                 self.notify("warning", &tr("Некорректная ссылка lumen", &[]));
                 false
@@ -5943,7 +5943,7 @@ impl AppBridge {
             }
             let mut row = item.clone();
             row["presentation"] =
-                lumen_core::subscription::presentation::present_subscription(item, None);
+                lumen_domain::subscription::presentation::present_subscription(item, None);
             rows.push(row);
         }
         rows.sort_by_key(|row| !row["presentation"]["pinned"].as_bool().unwrap_or(false));
@@ -6656,7 +6656,7 @@ impl AppBridge {
                     "defaultAction": service.default_action,
                     // Display the route currently taken by this service. An
                     // inherited route remains inherited until the user edits it.
-                    "action": lumen_core::routing_runtime::effective_service_action(&routing.to_dict(), service.id),
+                    "action": lumen_domain::routing_runtime::effective_service_action(&routing.to_dict(), service.id),
                 })
             })
             .collect()
@@ -7003,7 +7003,7 @@ impl AppBridge {
     }
 
     pub fn app_name(&self) -> &'static str {
-        lumen_core::constants::APP_NAME
+        lumen_domain::constants::APP_NAME
     }
 
     pub fn app_version(&self) -> &'static str {
@@ -7469,7 +7469,7 @@ fn text_or_empty(value: Option<&Value>) -> String {
 #[cfg(test)]
 mod core_path_tests {
     use super::AppBridge;
-    use lumen_core::constants::base_dir;
+    use lumen_domain::constants::base_dir;
 
     #[test]
     fn relative_default_core_path_displays_short_name() {
@@ -7490,7 +7490,7 @@ mod file_import_tests {
     #[test]
     fn importing_json_reveals_the_new_server_and_preserves_the_active_server() {
         let root = tempfile::tempdir().unwrap();
-        let storage = lumen_core::storage::StateStorage::new(root.path().join("state.json"));
+        let storage = lumen_domain::storage::StateStorage::new(root.path().join("state.json"));
         let mut controller = AppController::with_storage(storage);
         assert!(controller.load());
         controller.state.settings.auto_connect_on_import = false;
@@ -7527,7 +7527,7 @@ mod audit_bridge_tests {
 
     fn isolated_bridge() -> (AppBridge, tempfile::TempDir) {
         let root = tempfile::tempdir().unwrap();
-        let storage = lumen_core::storage::StateStorage::new(root.path().join("state.json"));
+        let storage = lumen_domain::storage::StateStorage::new(root.path().join("state.json"));
         let controller = AppController::with_data_root(storage, root.path());
         (AppBridge::with_controller(controller), root)
     }
@@ -7640,13 +7640,13 @@ mod onboarding_tests {
     //! "What's new" after an update.
     use super::*;
     use lumen_app::app_controller::AppController;
-    use lumen_core::models::AppSettings;
-    use lumen_core::release_notes::RELEASE_NOTES;
+    use lumen_domain::models::AppSettings;
+    use lumen_domain::release_notes::RELEASE_NOTES;
 
     fn bridge(settings: AppSettings) -> (AppBridge, tempfile::TempDir) {
         let root = tempfile::tempdir().unwrap();
         let mut controller =
-            AppController::with_storage(lumen_core::storage::StateStorage::new(root.path().join("state.json")));
+            AppController::with_storage(lumen_domain::storage::StateStorage::new(root.path().join("state.json")));
         assert!(controller.load());
         controller.state.settings = settings.clone();
         let mut bridge = AppBridge::with_controller(controller);

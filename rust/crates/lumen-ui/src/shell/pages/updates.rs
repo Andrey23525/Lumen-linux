@@ -7,7 +7,7 @@ use std::sync::LazyLock;
 use egui::{
     Align, Align2, Color32, FontId, Layout, RichText, ScrollArea, Sense, Stroke, Ui, vec2,
 };
-use lumen_core::i18n::tr;
+use lumen_domain::i18n::tr;
 use regex::Regex;
 use serde_json::Value;
 

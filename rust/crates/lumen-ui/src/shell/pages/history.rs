@@ -7,7 +7,7 @@ use egui::{
     vec2,
 };
 use egui_extras::{Column, TableBuilder};
-use lumen_core::i18n::tr;
+use lumen_domain::i18n::tr;
 use serde_json::Value;
 
 use super::PageContext;

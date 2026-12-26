@@ -8,7 +8,7 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 
-use lumen_core::constants::APP_NAME;
+use lumen_domain::constants::APP_NAME;
 use lumen_engines::discord_proxy_manager::migrate_legacy_droute_markers;
 use lumen_engines::singbox::manager::get_singbox_version;
 use lumen_engines::xray::manager::get_xray_version;
@@ -243,7 +243,7 @@ fn configure_admin_startup_job(controller: &mut AppController) {
             return;
         }
         if let Err(error) = set_always_run_as_admin(true, None) {
-            let message = lumen_core::secret_scrubber::scrub_text_depth(&error.to_string(), 0);
+            let message = lumen_domain::secret_scrubber::scrub_text_depth(&error.to_string(), 0);
             let _ = tasks.send(Box::new(move |controller: &mut AppController| {
                 controller.emit_status(
                     "error",
@@ -290,7 +290,7 @@ fn reconcile_startup_registration_job(controller: &mut AppController) {
             Ok(None) => {}
             Err(error) => {
                 let message =
-                    lumen_core::secret_scrubber::scrub_text_depth(&error.to_string(), 0);
+                    lumen_domain::secret_scrubber::scrub_text_depth(&error.to_string(), 0);
                 let _ = tasks.send(Box::new(move |controller: &mut AppController| {
                     controller.log_raw(&format!(
                         "Failed to reconcile startup registration: {message}"
@@ -317,7 +317,7 @@ fn drain_windows_preferences_job(controller: &mut AppController) {
                     set_startup_enabled(APP_NAME, job.launch, &build_startup_command(job.tray))
                 {
                     let message =
-                        lumen_core::secret_scrubber::scrub_text_depth(&error.to_string(), 0);
+                        lumen_domain::secret_scrubber::scrub_text_depth(&error.to_string(), 0);
                     let _ = tasks.send(Box::new(move |controller: &mut AppController| {
                         controller.emit_status(
                             "error",
@@ -331,7 +331,7 @@ fn drain_windows_preferences_job(controller: &mut AppController) {
                 let elevated = lumen_platform::startup::is_process_elevated();
                 let error = result
                     .err()
-                    .map(|error| lumen_core::secret_scrubber::scrub_text_depth(&error.to_string(), 0));
+                    .map(|error| lumen_domain::secret_scrubber::scrub_text_depth(&error.to_string(), 0));
                 let _ = tasks.send(Box::new(move |controller: &mut AppController| {
                     controller.on_admin_setting_applied(
                         job.admin_enabled,
@@ -373,7 +373,7 @@ fn startup_state_sync_job(controller: &mut AppController) {
             })),
             Err(error) => {
                 let message =
-                    lumen_core::secret_scrubber::scrub_text_depth(&error.to_string(), 0);
+                    lumen_domain::secret_scrubber::scrub_text_depth(&error.to_string(), 0);
                 tasks.send(Box::new(move |controller: &mut AppController| {
                     controller.log_raw(&format!(
                         "Failed to sync startup state from Windows: {message}"

@@ -3,7 +3,7 @@
 
 use std::collections::HashSet;
 
-use lumen_core::models::Node;
+use lumen_domain::models::Node;
 use serde_json::Value;
 
 use crate::app_controller::{AppController, AppEvent, DelayedAction};
@@ -350,7 +350,7 @@ impl AppController {
         };
         let mut job = SubscriptionJob::new(url.to_owned(), kind);
         job.name = name.unwrap_or("").trim().to_owned();
-        let mut response = lumen_core::subscription::response::SubscriptionResponse::default();
+        let mut response = lumen_domain::subscription::response::SubscriptionResponse::default();
         if let Some(userinfo) = userinfo.and_then(|value| value.as_object()) {
             for (key, value) in userinfo {
                 response.userinfo.insert(key.clone(), value.clone());

@@ -5,10 +5,10 @@
 
 use std::time::{Duration, Instant};
 
-use lumen_core::config::proxy_chain::{ProxyChain, resolve_proxy_chain};
-use lumen_core::constants::PROXY_HOST;
-use lumen_core::models::{AppSettings, Node, RoutingSettings};
-use lumen_core::zapret_server_scope::{
+use lumen_domain::config::proxy_chain::{ProxyChain, resolve_proxy_chain};
+use lumen_domain::constants::PROXY_HOST;
+use lumen_domain::models::{AppSettings, Node, RoutingSettings};
+use lumen_domain::zapret_server_scope::{
     cached_server_ips, make_server_scope, node_endpoint,
 };
 use lumen_engines::singbox::document::{ParsedSingboxDocument, parse_singbox_document};
@@ -286,7 +286,7 @@ impl AppController {
         let settings = settings.unwrap_or(&self.state.settings);
         let routing = self.runtime.effective_routing(routing.unwrap_or(&self.state.routing));
         let routing_value =
-            lumen_core::routing_runtime::routing_with_ip_preference(&routing.to_dict(), settings.prefer_ipv6);
+            lumen_domain::routing_runtime::routing_with_ip_preference(&routing.to_dict(), settings.prefer_ipv6);
         RoutingSettings::from_dict(&routing_value)
     }
 

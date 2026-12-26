@@ -4,6 +4,7 @@ __pycache__/
 .venv/
 build/
 dist/
+target/
 *.spec
 !Lumen-qml.spec
 !windows/Lumen-qml.spec
@@ -46,7 +47,7 @@ desktop.ini
 .DS_Store
 *.log
 *.zip
-/docs/changelog
+/docs/
 .agent/
 .agents/
 .claude/
@@ -67,3 +68,4 @@ node_modules/
 .worktrees/
 /telemetry-site
 /.env.local
+/.cargo-home/

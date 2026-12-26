@@ -1,8 +1,8 @@
 //! Automatic node switching based on active-profile health or sustained speed loss.
 
-use lumen_core::active_profile_health::{HEALTH_MAX_AGE_SEC, HealthSample};
-use lumen_core::metrics_api::monotonic_seconds;
-use lumen_core::models::{AppState, Node};
+use lumen_domain::active_profile_health::{HEALTH_MAX_AGE_SEC, HealthSample};
+use lumen_domain::metrics_api::monotonic_seconds;
+use lumen_domain::models::{AppState, Node};
 
 use crate::node_runtime_service::fastest_node;
 use crate::session_state::ActiveSessionSnapshot;

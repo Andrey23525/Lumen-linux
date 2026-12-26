@@ -4,8 +4,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, ensure};
-use lumen_core::constants::{SINGBOX_DEFAULT_CONFIG_NAME, XRAY_DEFAULT_CONFIG_NAME, data_dir};
-use lumen_core::models::{AppSettings, AppState, RoutingSettings};
+use lumen_domain::constants::{SINGBOX_DEFAULT_CONFIG_NAME, XRAY_DEFAULT_CONFIG_NAME, data_dir};
+use lumen_domain::models::{AppSettings, AppState, RoutingSettings};
 use lumen_engines::singbox::document::SingboxDocumentState;
 use serde_json::Value;
 

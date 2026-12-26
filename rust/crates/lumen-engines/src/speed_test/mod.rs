@@ -21,20 +21,20 @@ use anyhow::{Result, bail};
 use serde_json::{Value, json};
 use url::Url;
 
-use lumen_core::config::xray_fragments::apply_xray_final_fragment;
-use lumen_core::constants::{
+use lumen_domain::config::xray_fragments::apply_xray_final_fragment;
+use lumen_domain::constants::{
     PROXY_HOST, SPEED_TEST_DEFAULT_URL, SPEED_TEST_DOWNLOAD_IDLE_TIMEOUT, SPEED_TEST_MAX_PING_MS,
     SPEED_TEST_MIN_BYTES_AFTER_GRACE, SPEED_TEST_MIN_MBPS_AFTER_GRACE,
     SPEED_TEST_MIXED_CONCURRENCY, SPEED_TEST_PING_TIMEOUT, SPEED_TEST_PING_URL,
     SPEED_TEST_SLOW_GRACE_SECONDS, SPEED_TEST_STARTUP_TIMEOUT, SPEED_TEST_TIMEOUT,
     singbox_path_default,
 };
-use lumen_core::models::{Node, RoutingSettings};
-use lumen_core::http_utils::WarmHttpProbe;
-use lumen_core::ping::{CancelCheck, WindowsPingBypass};
-use lumen_core::probe_capabilities::{node_protocol, probe_backend};
-use lumen_core::pyjson;
-use lumen_core::secret_scrubber::scrub_text_depth;
+use lumen_domain::models::{Node, RoutingSettings};
+use lumen_domain::http_utils::WarmHttpProbe;
+use lumen_domain::ping::{CancelCheck, WindowsPingBypass};
+use lumen_domain::probe_capabilities::{node_protocol, probe_backend};
+use lumen_domain::pyjson;
+use lumen_domain::secret_scrubber::scrub_text_depth;
 
 use crate::native_test_config::{build_native_test_config, py_str_or};
 use crate::singbox::runtime_planner::is_falsy_json;

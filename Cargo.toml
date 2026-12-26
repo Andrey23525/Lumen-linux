@@ -1,11 +1,11 @@
 [workspace]
 resolver = "2"
 members = [
-    "crates/lumen-core",
-    "crates/lumen-platform",
-    "crates/lumen-engines",
-    "crates/lumen-app",
-    "crates/lumen-ui",
+    "domain",
+    "rust/crates/lumen-platform",
+    "rust/crates/lumen-engines",
+    "rust/crates/lumen-app",
+    "rust/crates/lumen-ui",
 ]
 
 [workspace.package]
@@ -90,10 +90,10 @@ prost = "0.14"
 tray-icon = "0.26"
 muda = "0.17"
 
-lumen-core = { path = "crates/lumen-core" }
-lumen-platform = { path = "crates/lumen-platform" }
-lumen-engines = { path = "crates/lumen-engines" }
-lumen-app = { path = "crates/lumen-app" }
+lumen-domain = { path = "domain" }
+lumen-platform = { path = "rust/crates/lumen-platform" }
+lumen-engines = { path = "rust/crates/lumen-engines" }
+lumen-app = { path = "rust/crates/lumen-app" }
 
 [profile.release]
 opt-level = 2
@@ -102,7 +102,7 @@ codegen-units = 4
 
 [patch.crates-io]
 # Subpixel (ClearType-style) text: see vendor/README.md.
-epaint = { path = "vendor/epaint" }
-egui_glow = { path = "vendor/egui_glow" }
+epaint = { path = "rust/vendor/epaint" }
+egui_glow = { path = "rust/vendor/egui_glow" }
 # Scroll areas report their remaining travel to the wheel glide.
-egui = { path = "vendor/egui" }
+egui = { path = "rust/vendor/egui" }

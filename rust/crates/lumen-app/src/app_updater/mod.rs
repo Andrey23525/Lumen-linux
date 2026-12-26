@@ -14,8 +14,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::{Result, bail, ensure};
-use lumen_core::constants::base_dir;
-use lumen_core::http_utils::{redirect_blocked, user_agent, WindowsDirectRoute};
+use lumen_domain::constants::base_dir;
+use lumen_domain::http_utils::{redirect_blocked, user_agent, WindowsDirectRoute};
 use parking_lot::Mutex;
 use sha2::{Digest, Sha256};
 use tokio::io::AsyncWriteExt;

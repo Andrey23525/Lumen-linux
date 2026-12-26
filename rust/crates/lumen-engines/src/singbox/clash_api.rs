@@ -7,8 +7,8 @@ use std::time::Duration;
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
 use serde_json::{Value, json};
 
-use lumen_core::constants::{PROXY_HOST, SINGBOX_CLASH_API_PORT};
-use lumen_core::pyjson;
+use lumen_domain::constants::{PROXY_HOST, SINGBOX_CLASH_API_PORT};
+use lumen_domain::pyjson;
 
 /// A selector lists every stored node; thousands of tags exceed 64 KiB.
 const MAX_RESPONSE_BYTES: u64 = 8 * 1024 * 1024;
@@ -124,7 +124,7 @@ impl SingboxClashApiClient {
 
     fn request(&self, method: &str, path: &str, body: Option<Value>, expect_json: bool) -> Result<Value, ClashApiError> {
         // Called from the controller's async loop (connect, hot switch).
-        lumen_core::blocking::outside_runtime(|| self.request_blocking(method, path, body, expect_json))
+        lumen_domain::blocking::outside_runtime(|| self.request_blocking(method, path, body, expect_json))
     }
 
     fn request_blocking(&self, method: &str, path: &str, body: Option<Value>, expect_json: bool) -> Result<Value, ClashApiError> {

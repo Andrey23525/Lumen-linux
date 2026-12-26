@@ -12,10 +12,10 @@ use std::collections::{HashMap, HashSet};
 use parking_lot::Mutex;
 
 use lumen_app::node_runtime_service::{is_native_singbox_only_node, node_supported_by_core};
-use lumen_core::country_flags::{STRIPES, detect_country, get_flag_emoji};
-use lumen_core::i18n::tr;
-use lumen_core::models::Node;
-use lumen_core::node_transport::{node_protocol_label, node_transport};
+use lumen_domain::country_flags::{STRIPES, detect_country, get_flag_emoji};
+use lumen_domain::i18n::tr;
+use lumen_domain::models::Node;
+use lumen_domain::node_transport::{node_protocol_label, node_transport};
 
 /// Python `_server_display_name_without_country_prefix` (defined in
 /// `app_bridge.py`, mirrored here for the model's NameRole).
@@ -115,10 +115,10 @@ pub fn flag_stripes(code: &str) -> Option<(&'static str, Vec<&'static str>)> {
         .map(|entry| {
             (
                 match entry.orientation {
-                    lumen_core::country_flags::Orientation::Horizontal => "h",
-                    lumen_core::country_flags::Orientation::Vertical => "v",
-                    lumen_core::country_flags::Orientation::Nordic => "nordic",
-                    lumen_core::country_flags::Orientation::Cross => "cross",
+                    lumen_domain::country_flags::Orientation::Horizontal => "h",
+                    lumen_domain::country_flags::Orientation::Vertical => "v",
+                    lumen_domain::country_flags::Orientation::Nordic => "nordic",
+                    lumen_domain::country_flags::Orientation::Cross => "cross",
                 },
                 entry.colors.to_vec(),
             )

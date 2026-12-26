@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use lumen_core::models::AppState;
+use lumen_domain::models::AppState;
 
 use crate::app_controller::AppController;
 use crate::diagnostics_service::DiagnosticsExport;

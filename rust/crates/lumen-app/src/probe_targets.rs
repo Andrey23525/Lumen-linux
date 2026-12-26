@@ -2,9 +2,9 @@
 
 use std::collections::{HashMap, HashSet};
 
-use lumen_core::link_parser::{py_int_or, py_str_or, py_truthy};
-use lumen_core::models::Node;
-use lumen_core::probe_capabilities::{
+use lumen_domain::link_parser::{py_int_or, py_str_or, py_truthy};
+use lumen_domain::models::Node;
+use lumen_domain::probe_capabilities::{
     GROUP_TYPES, NATIVE_PROTOCOLS, NON_PROXY_TYPES, XRAY_PROTOCOLS, node_protocol, probe_capability,
 };
 use serde_json::{Value, json};
@@ -201,7 +201,7 @@ fn singbox_candidates<'a>(config: &Value, outbounds: &[&'a Value]) -> Vec<&'a Va
 
 #[cfg(test)]
 mod tests {
-    use lumen_core::models::Node;
+    use lumen_domain::models::Node;
     use serde_json::json;
 
     use super::*;

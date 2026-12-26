@@ -13,7 +13,7 @@ use egui::{
     Align, Color32, Context, FontId, Id, Layout, RichText,
     ScrollArea, Sense, Stroke, TextEdit, Ui, vec2,
 };
-use lumen_core::{constants::APP_VERSION, i18n::tr, models::AppSettings};
+use lumen_domain::{constants::APP_VERSION, i18n::tr, models::AppSettings};
 
 use super::{PageContext, fluent_button};
 use crate::shell::{
@@ -1324,7 +1324,7 @@ impl SettingsPage {
         ui.label(
             RichText::new(format!(
                 "{} · v{APP_VERSION}",
-                lumen_core::constants::APP_NAME
+                lumen_domain::constants::APP_NAME
             ))
             .size(theme.font_small as f32)
             .color(theme.text_faint),
@@ -1408,7 +1408,7 @@ impl SettingsPage {
 
 struct BackupDialog {
     path: std::path::PathBuf,
-    preview: Option<Box<lumen_core::models::AppState>>,
+    preview: Option<Box<lumen_domain::models::AppState>>,
     restore_windows: bool,
     encrypted: bool,
     password: String,
@@ -1426,7 +1426,7 @@ impl BackupDialog {
     }
 
     fn read(&mut self, bridge: &AppBridge) {
-        use lumen_core::storage::StateLoadError;
+        use lumen_domain::storage::StateLoadError;
         self.error = None;
         match bridge.preview_backup(&self.path, &self.password) {
             Ok(state) => self.preview = Some(Box::new(state)),

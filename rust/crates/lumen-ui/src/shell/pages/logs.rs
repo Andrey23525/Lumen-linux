@@ -7,7 +7,7 @@ use egui::{
     Align, Button, Color32, FontId, Frame, Layout, Margin, RichText, ScrollArea, Sense,
     Stroke, TextEdit, TextFormat, Ui, text::LayoutJob, vec2,
 };
-use lumen_core::{i18n::tr, log_utils::LogEntry};
+use lumen_domain::{i18n::tr, log_utils::LogEntry};
 use regex::Regex;
 
 use super::PageContext;
@@ -394,7 +394,7 @@ fn render_entry(ui: &mut Ui, theme: &Theme, index: usize, entry: &LogEntry) -> O
 #[cfg(test)]
 mod tests {
     use super::*;
-    use lumen_core::log_utils::parse_log_line;
+    use lumen_domain::log_utils::parse_log_line;
 
     #[test]
     fn log_rows_follow_text_height_in_a_tall_viewport() {

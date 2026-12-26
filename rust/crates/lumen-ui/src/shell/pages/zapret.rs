@@ -8,7 +8,7 @@ use egui::{
     Align, ComboBox, Frame, Key, Layout, Modifiers, RichText, ScrollArea, Sense, Stroke,
     TextEdit, Ui, vec2,
 };
-use lumen_core::i18n::tr;
+use lumen_domain::i18n::tr;
 use serde_json::Value;
 
 use super::{PageContext, code_editor, fluent_button, search_field};

@@ -3,7 +3,7 @@
 
 use std::time::Instant;
 
-use lumen_core::security::{create_password_hash, verify_password};
+use lumen_domain::security::{create_password_hash, verify_password};
 
 use crate::app_controller::{AppController, AppEvent};
 

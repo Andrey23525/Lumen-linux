@@ -4,9 +4,9 @@ use std::collections::{HashSet, VecDeque};
 use std::time::Instant;
 
 use chrono::{DateTime, Utc};
-use lumen_core::deeplinks::parse_lumen_deep_link;
-use lumen_core::i18n::{tr, translate_dynamic};
-use lumen_core::models::{AppState, str_field};
+use lumen_domain::deeplinks::parse_lumen_deep_link;
+use lumen_domain::i18n::{tr, translate_dynamic};
+use lumen_domain::models::{AppState, str_field};
 use serde_json::Value;
 
 use crate::node_service::NodeService;
@@ -604,7 +604,7 @@ mod tests {
         let mut dispatcher = SubscriptionDispatcher::default();
         let mut events = Vec::new();
         assert!(!dispatcher.dispatch(
-            &lumen_core::models::AppState::default(),
+            &lumen_domain::models::AppState::default(),
             SubscriptionDispatchContext::default(),
             SubscriptionRequest::Import {
                 url: "https://sub.example".into(),

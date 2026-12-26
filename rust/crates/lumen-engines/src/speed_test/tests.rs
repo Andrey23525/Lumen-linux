@@ -5,8 +5,8 @@ use std::sync::{Arc, Mutex};
 
 use serde_json::{Value, json};
 
-use lumen_core::constants::SPEED_TEST_TIMEOUT;
-use lumen_core::models::Node;
+use lumen_domain::constants::SPEED_TEST_TIMEOUT;
+use lumen_domain::models::Node;
 
 use super::*;
 use tunnel::{TunnelGetResult, parse_status_line};

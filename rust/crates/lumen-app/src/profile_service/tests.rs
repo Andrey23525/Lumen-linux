@@ -2,7 +2,7 @@ use std::fs::{self, File, FileTimes};
 use std::time::{Duration, SystemTime};
 
 use anyhow::Result;
-use lumen_core::models::AppState;
+use lumen_domain::models::AppState;
 
 use super::*;
 use crate::config_profiles::{normalize_relative_json_path, resolve_profile_path};

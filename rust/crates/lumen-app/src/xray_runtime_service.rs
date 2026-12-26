@@ -5,13 +5,13 @@ mod metrics;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail, ensure};
-use lumen_core::config::multiplex::apply_xray_multiplex;
-use lumen_core::config::proxy_chain::{apply_xray_proxy_chain, resolve_proxy_chain};
-use lumen_core::config::xray_fragments::{apply_xray_final_fragment, apply_xray_outbound_fragment};
-use lumen_core::config::xray_inbounds::ensure_xray_mixed_proxy_inbound;
-use lumen_core::constants::{DEFAULT_HTTP_PORT, DEFAULT_SOCKS_PORT};
-use lumen_core::models::{AppSettings, AppState};
-use lumen_core::routing_runtime::{apply_xray_gui_routing, routing_with_ip_preference};
+use lumen_domain::config::multiplex::apply_xray_multiplex;
+use lumen_domain::config::proxy_chain::{apply_xray_proxy_chain, resolve_proxy_chain};
+use lumen_domain::config::xray_fragments::{apply_xray_final_fragment, apply_xray_outbound_fragment};
+use lumen_domain::config::xray_inbounds::ensure_xray_mixed_proxy_inbound;
+use lumen_domain::constants::{DEFAULT_HTTP_PORT, DEFAULT_SOCKS_PORT};
+use lumen_domain::models::{AppSettings, AppState};
+use lumen_domain::routing_runtime::{apply_xray_gui_routing, routing_with_ip_preference};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
@@ -19,7 +19,7 @@ use crate::runtime_introspection::{
     collect_xray_inbound_ports, config_has_proxy_outbound, extract_xray_runtime_ports,
     find_free_api_port, infer_xray_ping_target,
 };
-use lumen_core::config::json_document::format_json_error_message;
+use lumen_domain::config::json_document::format_json_error_message;
 
 pub use crate::health_listener::add_xray_health_listener;
 use crate::node_runtime_service::{
@@ -141,7 +141,7 @@ pub fn build_runtime_xray_config(
 }
 
 pub(crate) fn build_runtime_xray_config_with_routing(
-    routing: &lumen_core::models::RoutingSettings,
+    routing: &lumen_domain::models::RoutingSettings,
     source_path: &Path,
     text: &str,
     state: &mut AppState,
@@ -285,7 +285,7 @@ pub(crate) fn build_runtime_xray_config_with_routing(
 fn apply_gui_overrides(
     payload: &mut Value,
     state: &AppState,
-    routing: &lumen_core::models::RoutingSettings,
+    routing: &lumen_domain::models::RoutingSettings,
     emit: &mut impl FnMut(XrayRuntimeEvent),
 ) {
     let settings = &state.settings;

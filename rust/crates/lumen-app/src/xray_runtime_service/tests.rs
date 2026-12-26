@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use lumen_core::models::{AppSettings, AppState, Node};
+use lumen_domain::models::{AppSettings, AppState, Node};
 use serde_json::json;
 
 use super::*;

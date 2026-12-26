@@ -1,6 +1,6 @@
 //! `strict_proxy.py`: explicit proxy selection that cannot be bypassed by
 //! `NO_PROXY`, mapped onto a reqwest client with the safe redirect policy from
-//! `lumen_core::http_utils` (`SafeRedirectHandler`).
+//! `lumen_domain::http_utils` (`SafeRedirectHandler`).
 //!
 //! Python's `opener.open(req, timeout=...)` applies the socket timeout to
 //! every operation, so a download may run longer than the timeout while data
@@ -15,7 +15,7 @@ use std::time::Duration;
 use anyhow::{Result, anyhow, bail};
 use url::Url;
 
-use lumen_core::http_utils::redirect_blocked;
+use lumen_domain::http_utils::redirect_blocked;
 
 /// A streamed response body that reads like Python's `resp.read(n)`: blocks
 /// until data arrives (bounded by the read timeout), returns 0 at EOF.

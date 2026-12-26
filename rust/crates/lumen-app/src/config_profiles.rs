@@ -5,7 +5,7 @@ use std::io::{self, Write};
 use std::path::{Component, Path, PathBuf};
 
 use anyhow::{Result, ensure};
-use lumen_core::config::json_document::format_json_error_message;
+use lumen_domain::config::json_document::format_json_error_message;
 use serde_json::Value;
 
 pub fn normalize_relative_json_path(value: Option<&Path>, default_name: &str) -> PathBuf {

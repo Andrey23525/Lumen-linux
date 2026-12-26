@@ -9,10 +9,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
-use lumen_core::active_profile_health::{DEFAULT_HEALTH_URL, HealthSample, probe_active_profile};
-use lumen_core::constants::{DEFAULT_HTTP_PORT, DEFAULT_SOCKS_PORT, SINGBOX_CLASH_API_PORT};
-use lumen_core::http_utils::WarmHttpProbe;
-use lumen_core::metrics_api::{ClashApiClient, monotonic_seconds};
+use lumen_domain::active_profile_health::{DEFAULT_HEALTH_URL, HealthSample, probe_active_profile};
+use lumen_domain::constants::{DEFAULT_HTTP_PORT, DEFAULT_SOCKS_PORT, SINGBOX_CLASH_API_PORT};
+use lumen_domain::http_utils::WarmHttpProbe;
+use lumen_domain::metrics_api::{ClashApiClient, monotonic_seconds};
 use lumen_engines::xray::stats_client::XrayStatsClient;
 use lumen_platform::process_traffic_collector::{
     ProcessTrafficSnapshot, collect_process_stats, connection_tracking_epoch,

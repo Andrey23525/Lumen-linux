@@ -22,7 +22,7 @@ use super::{
     singbox_node_source_signature, singbox_node_tag, PlanRuntimeOptions,
 };
 use crate::singbox::document::parse_singbox_document;
-use lumen_core::models::{Node, RoutingSettings};
+use lumen_domain::models::{Node, RoutingSettings};
 
 static TEST_GLOBAL_LOCK: Mutex<()> = Mutex::new(());
 

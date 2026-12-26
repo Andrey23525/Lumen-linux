@@ -4,7 +4,7 @@
 use std::collections::HashSet;
 use std::time::Duration;
 
-use lumen_core::constants::{DEFAULT_DISCORD_SOCKS_PORT, PROXY_HOST};
+use lumen_domain::constants::{DEFAULT_DISCORD_SOCKS_PORT, PROXY_HOST};
 use lumen_platform::process_conflicts::scan_network_conflicts;
 use lumen_platform::startup::is_process_elevated;
 

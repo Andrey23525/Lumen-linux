@@ -8,7 +8,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use lumen_core::{logging::get_logger, secret_scrubber::scrub_text};
+use lumen_domain::{logging::get_logger, secret_scrubber::scrub_text};
 use serde_json::Value;
 
 pub(super) struct StartupDiagnostics {

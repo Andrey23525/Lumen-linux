@@ -5,15 +5,15 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::thread::{self, JoinHandle};
 
-use lumen_core::constants::{
+use lumen_domain::constants::{
     DEFAULT_HTTP_PORT, SPEED_TEST_TIMEOUT, singbox_path_default, xray_path_default,
 };
-use lumen_core::http_utils::connectivity_test;
-use lumen_core::i18n::tr;
-use lumen_core::models::{AppState, Node, utc_now_iso};
-use lumen_core::path_utils::resolve_configured_path;
-use lumen_core::ping::{PING_METHODS, PingEvent, PingWorker};
-use lumen_core::probe_capabilities::{probe_backend, probe_capability};
+use lumen_domain::http_utils::connectivity_test;
+use lumen_domain::i18n::tr;
+use lumen_domain::models::{AppState, Node, utc_now_iso};
+use lumen_domain::path_utils::resolve_configured_path;
+use lumen_domain::ping::{PING_METHODS, PingEvent, PingWorker};
+use lumen_domain::probe_capabilities::{probe_backend, probe_capability};
 use lumen_engines::speed_test::{SpeedTestEvent, SpeedTestWorker};
 use tokio::sync::mpsc::{self, UnboundedReceiver, UnboundedSender};
 

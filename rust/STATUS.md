@@ -3,8 +3,8 @@
 Read `PORTING.md` first (conventions). This file tracks *what is done* and
 *what is left*, in dependency order. Update it in every porting commit.
 
-Verification: `cd rust; cargo test -p lumen-core -p lumen-platform -p lumen-engines -p lumen-app -p lumen-ui --lib --locked`.
-Last verified: lumen-core 264 tests, lumen-platform 68, lumen-engines 196, lumen-app 138, lumen-ui 144
+Verification: `cd rust; cargo test -p lumen-domain -p lumen-platform -p lumen-engines -p lumen-app -p lumen-ui --lib --locked`.
+Last verified: lumen-domain 264 tests, lumen-platform 68, lumen-engines 196, lumen-app 138, lumen-ui 144
 (cargo 1.99.1, Windows). Note: lumen-app tests that toggle or observe the
 diagnostics consent epoch hold `lumen_app::test_support::CONSENT_LOCK`
 (shutdown() revokes consent globally; the globals are process-wide).
@@ -18,7 +18,7 @@ client, core/resource updaters, zapret and discord proxy managers.
 
 ## Done
 
-### lumen-core
+### lumen-domain
 - models, storage (DPAPI/passphrase), paths, path_utils, presets, constants
 - i18n catalogs, release_notes, country_flags, traffic_history
 - link_parser (all schemes, clash, json import, openvpn hook, wireguard)
@@ -86,7 +86,7 @@ client, core/resource updaters, zapret and discord proxy managers.
   payloads, `--new` merging of WinDivert port filters), strategy scopes,
   node transports and the 24h resolve cache. `make_server_scope_in` adds a
   catalog_dir override for tests; `make_server_scope` matches Python.
-- New dependency: `unicode-general-category` (workspace + lumen-core) for
+- New dependency: `unicode-general-category` (workspace + lumen-domain) for
   `clean_strategy_name` (So/Sk/Cs/Co/Cf filtering).
 
 ### lumen-platform
@@ -124,7 +124,7 @@ client, core/resource updaters, zapret and discord proxy managers.
   `max_delta` clamp, route totals, closed-connection carryover, hidden
   cores, top-host, speeds, epoch invalidation). Cross-crate glue is trait
   injected: lumen-app supplies `CoreServices` forwarding to
-  `lumen_core::metrics_api::ClashApiClient`, `RouteClassifier::new` and
+  `lumen_domain::metrics_api::ClashApiClient`, `RouteClassifier::new` and
   `i18n::tr`. `by_proc`, closed-only processes and top-host ties keep the
   Python dict insertion order; collector tests share `TEST_STATE_LOCK`
   (pytest runs sequentially, Rust tests do not).
@@ -179,7 +179,7 @@ client, core/resource updaters, zapret and discord proxy managers.
   preserves explicit outbound bindings. It uses a pre-start physical route
   snapshot for interface binding and DNS, prepends the DNS/CIDR/QUIC rules,
   and validates imported config sections before mutation. The base Xray
-  config builder is already in `lumen-core::config::xray_builder`.
+  config builder is already in `lumen-domain::config::xray_builder`.
 - xray/stats_client: `XrayStatsClient::query` reuses a lazy loopback-only
   gRPC channel and reads inbound counters without resetting them. The port
   retains deadlines, retry backoff, cancellation on `close`, the 4 MiB limit,
@@ -213,7 +213,7 @@ client, core/resource updaters, zapret and discord proxy managers.
 - speed_test: `SpeedTestWorker` runs speed and cold/warm HTTP latency tests
   through temporary Xray and sing-box processes. It uses strict proxy HTTP,
   supports AUTO profiles and reuses the native sing-box builder through
-  `native_test_config`. The former `lumen-core` stub is removed.
+  `native_test_config`. The former `lumen-domain` stub is removed.
 
 ### lumen-app
 - app_controller (module folder): the Python AppController ported whole —
@@ -741,7 +741,7 @@ client, core/resource updaters, zapret and discord proxy managers.
   connection, but `proxy_enable` (WinINET and the Firefox prefs) never ran.
   The Firefox code itself matches Python byte for byte. Clash API, DoH
   lookup (zapret pre-connect) and HTTP ping now run through
-  `lumen_core::blocking::outside_runtime`, which moves the call to a plain
+  `lumen_domain::blocking::outside_runtime`, which moves the call to a plain
   thread inside a runtime. Checked in an isolated client with a stand-in
   WinINET: Local to System proxy while connected writes the Lumen block
   into `user.js` and `prefs.js`; the regression test reproduces the panic
@@ -787,11 +787,11 @@ client, core/resource updaters, zapret and discord proxy managers.
   Chinese and compact English profiles: all start in under 1 s (7 s on the
   first seeded run), stay up and write their data folder without panics.
 - Version 3.0.0 (2026-11-21): the native client has its own version in
-  `rust/Cargo.toml` (`[workspace.package]`) and the `APP_VERSION` fallback
-  in `lumen-core/src/constants.rs`. `windows/build_rust.py` reads it from
+  `Cargo.toml` (`[workspace.package]`) and the `APP_VERSION` fallback
+  in `lumen-domain/src/constants.rs`. `windows/build_rust.py` reads it from
   `Cargo.toml` instead of the Python `constants.py`, which stays at 2.1.4.
   The 3.0.0 "What's new" notes and their en/fa/zh translations live in
-  `lumen-core`; a test checks the current version has 3-4 translated notes.
+  `lumen-domain`; a test checks the current version has 3-4 translated notes.
 
 - Logs (`LogsPage.qml`) and `DiagnosticsExportDialog.qml`: searchable and
   selectable live entries, severity filters, autoscroll, clear marker and log
@@ -919,7 +919,7 @@ carry the same executable, bundled cores, assets and templates, with the
 **Build & Release** workflows package the Python/QML client.
 
 ## Known warnings to clean
-None — the lumen-core list was cleaned in the same pass as the direct-route
+None — the lumen-domain list was cleaned in the same pass as the direct-route
 fetcher fix (2026-11-10). lumen-platform/lumen-engines/lumen-app warnings
 are handled inside their porting commits.
 
@@ -928,8 +928,8 @@ are handled inside their porting commits.
 isolated profile and captures it:
 - `python rust/tools/uicmp/uicmp.py run rust|qml --profile NAME [--fresh |
   --clone OTHER] --size 1280x760 --shots 1.5,2 --out name`. LOCALAPPDATA and
-  APPDATA point into `rust/target/uicmp/profiles/NAME`, so the real profile
-  is never touched. Shots land in `rust/target/uicmp/shots/`. `stage` links
+  APPDATA point into `target/uicmp/profiles/NAME`, so the real profile
+  is never touched. Shots land in `target/uicmp/shots/`. `stage` links
   `core`, `zapret`, `assets` and `data/templates` into `target/debug`.
 - The QML client starts with `--side-by-side` (no single-instance mutex or
   pipe) under a Python whose PyQt6 matches the Qt minor pinned in
@@ -965,14 +965,14 @@ isolated profile and captures it:
   last one to save wins.
 
 ## Tooling notes for agents
-- Run `cargo run` from `rust/`. Local executables in `rust/target/debug`
-  and `rust/target/release` use `windows/core` and `windows/assets` directly.
+- Run `cargo run` from the repository root. Local executables in `target/debug`
+  and `target/release` use `windows/core` and `windows/assets` directly.
   Use `cargo run -- --resource-paths` to print the resolved default paths
   without opening the app. Profile and installer paths are unchanged.
 - Never put double curly braces in tool arguments (they get mangled);
   build strings with concatenation instead of `format!` escapes.
 - Capture full cargo output with
-  `cmd /c "cargo test -p lumen-core --lib > target\x.txt 2>&1"`.
+  `cmd /c "cargo test -p lumen-domain --lib > target\x.txt 2>&1"`.
 - Tests that mutate the diagnostics upload epoch must hold
   `diagnostics_uploader::TEST_EPOCH_LOCK`.
 - Subagents run at most 2 concurrently (account limit); resume failed

@@ -1,7 +1,7 @@
 # Vendored crates
 
 `epaint` and `egui_glow` 0.37.0 are copied from crates.io and wired in through
-`[patch.crates-io]` in `rust/Cargo.toml`. Both are dual-licensed MIT/Apache-2.0
+`[patch.crates-io]` in the root `Cargo.toml`. Both are dual-licensed MIT/Apache-2.0
 (see their `Cargo.toml`). They carry one change: subpixel (ClearType-style)
 text, so that Lumen's text and icon glyphs look like the Qt Quick client's on
 low-DPI Windows screens. egui itself only renders grayscale text.

@@ -3,7 +3,7 @@
 
 use egui::{Color32, Id, Rect, Sense, Ui, Vec2};
 
-use lumen_core::i18n::tr;
+use lumen_domain::i18n::tr;
 
 use super::motion;
 use super::theme::Theme;

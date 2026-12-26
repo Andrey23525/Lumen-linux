@@ -18,11 +18,11 @@ use super::{
     ensure_dict, ensure_list, ensure_map_list, is_falsy_json, json_str_field, lower_trim,
     normalize_route_exclude_addresses, py_int_or,
 };
-use lumen_core::constants::{
+use lumen_domain::constants::{
     DEFAULT_DISCORD_SOCKS_PORT, DEFAULT_HTTP_PORT, DEFAULT_SOCKS_PORT, PROXY_HOST,
     SINGBOX_CLASH_API_PORT, SINGBOX_TUN_INTERFACE_NAME,
 };
-use lumen_core::models::RoutingSettings;
+use lumen_domain::models::RoutingSettings;
 
 const SINGBOX_TUN_IPV6_ADDRESS: &str = "fdfe:dcba:9876::1/126";
 const SINGBOX_TUN_IPV4_CANDIDATES: [&str; 7] = [
@@ -442,7 +442,7 @@ pub fn ensure_singbox_metrics_contract(payload: &mut Value) -> String {
     {
         let experimental = ensure_dict(payload, "experimental");
         let cache_file = super::ensure_map_dict(experimental, "cache_file");
-        let cache_path = lumen_core::constants::init_data_dir()
+        let cache_path = lumen_domain::constants::init_data_dir()
             .join("runtime")
             .join("sing-box-cache.db");
         let _ = std::fs::create_dir_all(cache_path.parent().unwrap_or(std::path::Path::new(".")));

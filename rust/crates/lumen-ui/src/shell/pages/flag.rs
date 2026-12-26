@@ -2,7 +2,7 @@ use egui::{
     Color32, ColorImage, CornerRadius, FontId, Id, Rect, Sense, Stroke, StrokeKind,
     TextureHandle, TextureOptions, Ui, Vec2, load::SizeHint, pos2,
 };
-use lumen_core::country_flags::{draw_flag, get_flag_emoji};
+use lumen_domain::country_flags::{draw_flag, get_flag_emoji};
 
 use crate::view_models::app_bridge::flag_svg;
 

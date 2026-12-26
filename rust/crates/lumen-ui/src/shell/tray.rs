@@ -11,8 +11,8 @@ use std::time::Instant;
 use parking_lot::Mutex;
 use tray_icon::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 
-use lumen_core::constants::{APP_NAME, app_icon_path};
-use lumen_core::i18n::tr;
+use lumen_domain::constants::{APP_NAME, app_icon_path};
+use lumen_domain::i18n::tr;
 
 use super::toast;
 use super::tray_menu::{self, MenuEntry};

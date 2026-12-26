@@ -17,7 +17,7 @@ use regex::Regex;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
-use lumen_core::constants::{base_dir, data_dir};
+use lumen_domain::constants::{base_dir, data_dir};
 use lumen_platform::subprocess::{hidden_command, is_same_path, run_text_owned};
 
 // ── Module constants ────────────────────────────────────────────────────────

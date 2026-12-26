@@ -5,7 +5,7 @@
 //! links and documents for each supported scheme, transport, security mode
 //! and container format. Regenerate it after changing the Python parser.
 
-use lumen_core::link_parser::{
+use lumen_domain::link_parser::{
     Node, normalize_node_outbound, parse_links_text, parse_single, validate_node_outbound,
 };
 use serde_json::{Value, json};

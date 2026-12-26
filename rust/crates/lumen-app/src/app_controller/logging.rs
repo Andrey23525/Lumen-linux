@@ -3,8 +3,8 @@
 
 use std::time::Instant;
 
-use lumen_core::log_utils::{classify_log_level, clean_log_text};
-use lumen_core::logging::{Level, LogRecord, APP_LOGGER_NAME, CORE_LOGGER_NAME, TRAFFIC_LOGGER_NAME};
+use lumen_domain::log_utils::{classify_log_level, clean_log_text};
+use lumen_domain::logging::{Level, LogRecord, APP_LOGGER_NAME, CORE_LOGGER_NAME, TRAFFIC_LOGGER_NAME};
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -96,14 +96,14 @@ impl AppController {
         }
         self.recent_logs.append(line.clone());
         let (domain, level) = self.classify_log(&line);
-        lumen_core::logging::emit(LogRecord::new(domain, level, &line));
+        lumen_domain::logging::emit(LogRecord::new(domain, level, &line));
         self.emit(AppEvent::LogLine(line));
     }
 
     /// Direct logger write used before `_log` exists (constructor paths and
     /// thread completions).
     pub(crate) fn log_raw(&self, line: &str) {
-        lumen_core::logging::Logger::named(APP_LOGGER_NAME).info(line);
+        lumen_domain::logging::Logger::named(APP_LOGGER_NAME).info(line);
     }
 
     /// Python `_on_xray_log` (also sing-box and zapret runtime lines after
@@ -112,7 +112,7 @@ impl AppController {
         if self.is_noisy_local_proxy_log(line) {
             self.routine_log_count += 1;
             if self.routine_log_count % 50 == 0 {
-                lumen_core::logging::Logger::named(CORE_LOGGER_NAME).info(&format!(
+                lumen_domain::logging::Logger::named(CORE_LOGGER_NAME).info(&format!(
                     "[core] {} routine local proxy logs suppressed",
                     self.routine_log_count
                 ));
@@ -122,7 +122,7 @@ impl AppController {
         if self.state.settings.tun_mode && self.is_noisy_tun_log(line) {
             self.tun_log_count += 1;
             if self.tun_log_count % 200 == 0 {
-                lumen_core::logging::Logger::named(CORE_LOGGER_NAME).info(&format!(
+                lumen_domain::logging::Logger::named(CORE_LOGGER_NAME).info(&format!(
                     "[tun] {} internal/noisy logs hidden",
                     self.tun_log_count
                 ));
@@ -252,7 +252,7 @@ impl AppController {
 
     /// Python `_log_network_context`.
     pub(crate) fn log_network_context(&mut self) {
-        let net = lumen_core::diagnostics::collect_network_context();
+        let net = lumen_domain::diagnostics::collect_network_context();
         let ipv4 = bool_field(&net, "ipv4_internet");
         let ipv6 = bool_field(&net, "ipv6_internet");
         let dns = net
@@ -266,7 +266,7 @@ impl AppController {
                     .join(", ")
             })
             .unwrap_or_default();
-        lumen_core::logging::Logger::named(APP_LOGGER_NAME).info(&format!(
+        lumen_domain::logging::Logger::named(APP_LOGGER_NAME).info(&format!(
             "[network-diagnostic] IPv4 Internet: {}, IPv6 Internet: {}, DNS: {}",
             if ipv4 { "OK" } else { "FAIL" },
             if ipv6 { "OK" } else { "FAIL" },
@@ -290,14 +290,14 @@ impl AppController {
 
     /// Python constructor step: report a previous native crash (faulthandler).
     pub(crate) fn log_previous_native_crash(&self) {
-        let path = lumen_core::constants::log_dir().join("faulthandler.prev");
+        let path = lumen_domain::constants::log_dir().join("faulthandler.prev");
         if !path.is_file() {
             return;
         }
         if let Ok(content) = std::fs::read_to_string(&path) {
             let content = content.trim();
             if !content.is_empty() {
-                lumen_core::logging::Logger::named(APP_LOGGER_NAME).error(&format!(
+                lumen_domain::logging::Logger::named(APP_LOGGER_NAME).error(&format!(
                     "[app] Native crash traceback detected from the previous run:\n{content}"
                 ));
             }
@@ -314,5 +314,5 @@ fn bool_field(value: &serde_json::Value, key: &str) -> bool {
 }
 
 fn monotonic_seconds() -> f64 {
-    lumen_core::metrics_api::monotonic_seconds()
+    lumen_domain::metrics_api::monotonic_seconds()
 }

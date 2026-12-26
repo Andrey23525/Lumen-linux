@@ -303,7 +303,7 @@ pub fn normalize_route_exclude_addresses(values: &[String]) -> Vec<String> {
         }
         // sing-box accepts CIDR entries here; plain IPs are normalized to /32
         // or /128. `canonical_ip_network` mirrors ip_network(strict=False).
-        if let Some(canonical) = lumen_core::routing_runtime::canonical_ip_network(value) {
+        if let Some(canonical) = lumen_domain::routing_runtime::canonical_ip_network(value) {
             normalized.push(canonical);
         }
     }
@@ -334,7 +334,7 @@ pub fn find_free_port(
         if port <= 0 || excluded.contains(&port) {
             continue;
         }
-        if let Ok(listener) = std::net::TcpListener::bind((lumen_core::constants::PROXY_HOST, port as u16)) {
+        if let Ok(listener) = std::net::TcpListener::bind((lumen_domain::constants::PROXY_HOST, port as u16)) {
             drop(listener);
             return Ok(port);
         }
@@ -344,7 +344,7 @@ pub fn find_free_port(
 
 /// Python `_generate_ss_password`: random protect inbound password.
 pub fn generate_ss_password(length: usize) -> String {
-    lumen_core::config::runtime_security::generate_local_proxy_credentials("protect", length).1
+    lumen_domain::config::runtime_security::generate_local_proxy_credentials("protect", length).1
 }
 
 // ── Dial paths ──────────────────────────────────────────────────────────────

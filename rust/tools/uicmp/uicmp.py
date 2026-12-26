@@ -1,7 +1,7 @@
 """Side-by-side visual comparison of the Rust (egui) and QML clients.
 
 Both clients run against an isolated profile: LOCALAPPDATA and APPDATA point
-into rust/target/uicmp/profiles/<name>, so the user's real profile is never
+into target/uicmp/profiles/<name>, so the user's real profile is never
 touched. The QML client starts with --side-by-side (no single-instance mutex).
 
     python rust/tools/uicmp/uicmp.py stage
@@ -39,10 +39,9 @@ from ctypes import wintypes
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-RUST = ROOT / "rust"
 WINDOWS = ROOT / "windows"
-WORK = RUST / "target" / "uicmp"
-DEBUG_DIR = RUST / "target" / "debug"
+WORK = ROOT / "target" / "uicmp"
+DEBUG_DIR = ROOT / "target" / "debug"
 
 user32 = ctypes.WinDLL("user32", use_last_error=True)
 gdi32 = ctypes.WinDLL("gdi32")

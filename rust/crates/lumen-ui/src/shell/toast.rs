@@ -296,7 +296,7 @@ impl ToastHost {
             let text_width = (max_width - 28.0 - reserved).max(40.0);
             // QML sizes the card from the implicit (unwrapped) text width.
             // RowLayout keeps the bar at the initial label height after wrapping.
-            let message = lumen_core::i18n::tr(&entry.message, &[]);
+            let message = lumen_domain::i18n::tr(&entry.message, &[]);
             let natural = painter.layout_no_wrap(message.clone(), font.clone(), theme.text);
             let bar_height = natural.size().y;
             let width = natural.size().x.ceil().min(text_width);

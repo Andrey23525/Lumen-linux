@@ -5,7 +5,7 @@
 use serde_json::Value;
 
 use super::{is_falsy_json, json_str, json_str_field, json_str_or, lower_trim};
-use lumen_core::models::Node;
+use lumen_domain::models::Node;
 
 /// Python `is_xray_exclusive_node`: return True only for nodes that require
 /// the Xray runtime.

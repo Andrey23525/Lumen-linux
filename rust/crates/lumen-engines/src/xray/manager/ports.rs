@@ -2,7 +2,7 @@ use std::net::{Ipv4Addr, TcpStream};
 use std::path::Path;
 use std::time::Duration;
 
-use lumen_core::models::str_field;
+use lumen_domain::models::str_field;
 use serde_json::Value;
 
 pub(super) type PortRoles = Vec<(u16, String)>;

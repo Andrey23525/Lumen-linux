@@ -22,14 +22,14 @@ use std::thread::{self, JoinHandle, ThreadId};
 type ReaderHandle = JoinHandle<()>;
 use std::time::{Duration, Instant};
 
-use lumen_core::constants::{
+use lumen_domain::constants::{
     base_dir, data_dir, runtime_dir, singbox_config_file, singbox_path_default, PROXY_HOST,
     SINGBOX_CLASH_API_PORT, SINGBOX_LEGACY_TUN_INTERFACE_NAMES, SINGBOX_TUN_INTERFACE_NAME,
 };
-use lumen_core::core_log_limiter::CoreLogLimiter;
-use lumen_core::log_utils::is_routine_core_log;
-use lumen_core::path_utils::resolve_configured_path;
-use lumen_core::pyjson;
+use lumen_domain::core_log_limiter::CoreLogLimiter;
+use lumen_domain::log_utils::is_routine_core_log;
+use lumen_domain::path_utils::resolve_configured_path;
+use lumen_domain::pyjson;
 use lumen_platform::subprocess::{
     decode_output, hidden_command, is_windows_shutting_down, check_core, run_text_owned,
     spawn_core_merged, CompletedProcess, RunError,
@@ -544,7 +544,7 @@ impl SingBoxManager {
         match result {
             Ok(result) => (
                 result.returncode == 0,
-                lumen_core::secret_scrubber::scrub_text_depth(result.output_text().trim(), 0),
+                lumen_domain::secret_scrubber::scrub_text_depth(result.output_text().trim(), 0),
             ),
             Err(RunError::Timeout { .. }) => (
                 false,

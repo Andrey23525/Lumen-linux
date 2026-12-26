@@ -39,9 +39,9 @@ impl FluentDialog {
             id: Id::unique(("lumen-fluent-dialog", id)),
             title: title.into(),
             width,
-            ok: Some(lumen_core::i18n::tr("Добавить", &[])),
+            ok: Some(lumen_domain::i18n::tr("Добавить", &[])),
             ok_enabled: true,
-            cancel: Some(lumen_core::i18n::tr("Отмена", &[])),
+            cancel: Some(lumen_domain::i18n::tr("Отмена", &[])),
             danger: None,
             // `padding: 20`, `topPadding: 12`; the Universal style sets
             // `verticalPadding: 18`, which wins over `padding` for the bottom.

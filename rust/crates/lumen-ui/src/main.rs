@@ -2,22 +2,22 @@
 
 use std::{ffi::OsStr, path::Path};
 
-use lumen_core::constants::APP_VERSION;
+use lumen_domain::constants::APP_VERSION;
 
 /// Exercise the real window/renderer and a synthetic empty profile, without
 /// constructing AppBridge (which owns OS integration and background services).
 fn startup_probe() -> anyhow::Result<()> {
     use lumen_ui::shell::{tray::TrayController, win_native};
-    use lumen_core::constants::APP_NAME;
+    use lumen_domain::constants::APP_NAME;
     let args: Vec<_> = std::env::args().collect();
-    let tray_mode = lumen_core::deeplinks::should_start_in_tray(&args, "");
+    let tray_mode = lumen_domain::deeplinks::should_start_in_tray(&args, "");
     use lumen_ui::shell::theme::{self, Theme, ThemeInputs};
     use std::{cell::Cell, rc::Rc};
     struct Probe {
         first_frame: Option<u64>,
         tray: Option<TrayController>,
         ready: Rc<Cell<bool>>,
-        profile: lumen_core::models::AppState,
+        profile: lumen_domain::models::AppState,
     }
     impl eframe::App for Probe {
         fn ui(&mut self, root: &mut egui::Ui, _: &mut eframe::Frame) {
@@ -50,7 +50,7 @@ fn startup_probe() -> anyhow::Result<()> {
         theme::apply_fonts(&cc.egui_ctx, &theme);
         theme::apply_visuals(&cc.egui_ctx, &theme);
         cc.egui_ctx.send_viewport_cmd(egui::ViewportCommand::RequestPaintWhileHidden);
-        let profile = lumen_core::models::AppState::from_dict(&serde_json::json!({
+        let profile = lumen_domain::models::AppState::from_dict(&serde_json::json!({
             "schema_version": 1, "nodes": [], "subscriptions": [], "settings": {}
         }));
         let tray = if tray_mode { Some(TrayController::new().map_err(std::io::Error::other)?) } else { None };
@@ -79,8 +79,8 @@ fn main() {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
     #[cfg(debug_assertions)]
     if args.iter().any(|arg| arg == OsStr::new("--resource-paths")) {
-        use lumen_core::constants::{app_icon_path, singbox_path_default, xray_path_default};
-        use lumen_core::path_utils::resolve_configured_path;
+        use lumen_domain::constants::{app_icon_path, singbox_path_default, xray_path_default};
+        use lumen_domain::path_utils::resolve_configured_path;
         for path in [xray_path_default(), singbox_path_default(), app_icon_path()] {
             let resolved = resolve_configured_path("", Some(&path), true, true).unwrap_or(path);
             println!("{}", resolved.display());

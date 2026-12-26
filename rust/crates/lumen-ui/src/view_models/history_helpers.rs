@@ -4,8 +4,8 @@
 
 use chrono::{DateTime, FixedOffset, Local, NaiveDateTime, TimeZone, Utc};
 
-use lumen_core::i18n::tr;
-use lumen_core::traffic_history::TrafficHistoryStorage;
+use lumen_domain::i18n::tr;
+use lumen_domain::traffic_history::TrafficHistoryStorage;
 
 /// Python `fmt_bytes`.
 pub fn fmt_bytes(bytes: i64) -> String {

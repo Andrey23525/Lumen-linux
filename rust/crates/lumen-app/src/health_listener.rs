@@ -1,8 +1,8 @@
 use std::io;
 
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
-use lumen_core::constants::PROXY_HOST;
-use lumen_core::traffic_route_classifier::{RouteClass, RouteClassifier};
+use lumen_domain::constants::PROXY_HOST;
+use lumen_domain::traffic_route_classifier::{RouteClass, RouteClassifier};
 use rand::{RngCore, rngs::OsRng};
 use serde_json::{Value, json};
 

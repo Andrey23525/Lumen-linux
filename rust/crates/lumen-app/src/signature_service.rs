@@ -3,9 +3,9 @@
 use std::path::Path;
 
 use anyhow::{Context, Result};
-use lumen_core::config::proxy_chain::proxy_chain_signature;
-use lumen_core::models::{AppSettings, AppState, Node, RoutingSettings};
-use lumen_core::pyjson::dumps_compact_sorted_ascii;
+use lumen_domain::config::proxy_chain::proxy_chain_signature;
+use lumen_domain::models::{AppSettings, AppState, Node, RoutingSettings};
+use lumen_domain::pyjson::dumps_compact_sorted_ascii;
 use lumen_engines::singbox::document::SingboxDocumentState;
 use lumen_engines::singbox::runtime_planner::classify_node_for_singbox;
 use serde_json::{Value, json};

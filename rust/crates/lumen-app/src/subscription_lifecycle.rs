@@ -3,10 +3,10 @@
 use std::collections::HashSet;
 
 use chrono::Utc;
-use lumen_core::crypt::{is_happ_crypt_link, is_happ_link, is_incy_crypt_link, is_incy_link};
-use lumen_core::link_parser::py_str_or;
-use lumen_core::models::{Node, str_field};
-use lumen_core::subscription::response::{SubscriptionResponse, merge_subscription_info};
+use lumen_domain::crypt::{is_happ_crypt_link, is_happ_link, is_incy_crypt_link, is_incy_link};
+use lumen_domain::link_parser::py_str_or;
+use lumen_domain::models::{Node, str_field};
+use lumen_domain::subscription::response::{SubscriptionResponse, merge_subscription_info};
 use serde_json::{Map, Value, json};
 use url::Url;
 use uuid::Uuid;
@@ -314,8 +314,8 @@ fn premium_url(source: &str, info: &Map<String, Value>) -> String {
 
 #[cfg(test)]
 mod tests {
-    use lumen_core::constants::SUBSCRIPTION_PARSER_REVISION;
-    use lumen_core::models::AppState;
+    use lumen_domain::constants::SUBSCRIPTION_PARSER_REVISION;
+    use lumen_domain::models::AppState;
 
     use super::*;
 

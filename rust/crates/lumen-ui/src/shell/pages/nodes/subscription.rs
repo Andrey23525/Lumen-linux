@@ -2,7 +2,7 @@
 
 use chrono::{DateTime, Local, Utc};
 use egui::{Color32, RichText, Ui};
-use lumen_core::i18n::tr;
+use lumen_domain::i18n::tr;
 use serde_json::Value;
 
 use super::{field, field_value};

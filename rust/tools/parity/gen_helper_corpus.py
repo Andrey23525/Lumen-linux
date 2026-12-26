@@ -10,7 +10,7 @@ Replays, through the Python implementation:
   corpus server through the transport/flag/country helpers, and a set of
   generated core log lines through the log helpers.
 
-Results go to ``rust/crates/lumen-core/tests/fixtures/helper_parity.json``.
+Results go to ``domain/tests/fixtures/helper_parity.json``.
 
     python rust/tools/parity/gen_helper_corpus.py --recorded inputs.jsonl
 """
@@ -31,8 +31,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from record_parser_inputs import RECORDED_FUNCTIONS  # noqa: E402
 from xray_fluent.models import Node  # noqa: E402
 
-PARSER_FIXTURE = ROOT / "rust" / "crates" / "lumen-core" / "tests" / "fixtures" / "parser_parity.json"
-FIXTURE = ROOT / "rust" / "crates" / "lumen-core" / "tests" / "fixtures" / "helper_parity.json"
+PARSER_FIXTURE = ROOT / "domain" / "tests" / "fixtures" / "parser_parity.json"
+FIXTURE = ROOT / "domain" / "tests" / "fixtures" / "helper_parity.json"
 
 LOG_LINES = [
     "[xray] 2026/06/22 12:00:00 [Info] app/proxyman/inbound: connection opened",

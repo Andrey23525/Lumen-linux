@@ -30,14 +30,14 @@ use std::time::{Duration, Instant};
 
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
-use lumen_core::bounded_logs::LogRing;
-use lumen_core::constants::{data_dir, log_dir};
-use lumen_core::models::{AppSettings, AppState, Node, RoutingSettings};
-use lumen_core::routing_presets::{normalize_regional_preset, normalize_routing_preset_for_region};
-use lumen_core::secret_scrubber::StreamingSecretScrubber;
-use lumen_core::storage::StateStorage;
-use lumen_core::traffic_history::TrafficHistoryStorage;
-use lumen_core::zapret_server_scope::{ZapretServerScope, resolve_server_ips};
+use lumen_domain::bounded_logs::LogRing;
+use lumen_domain::constants::{data_dir, log_dir};
+use lumen_domain::models::{AppSettings, AppState, Node, RoutingSettings};
+use lumen_domain::routing_presets::{normalize_regional_preset, normalize_routing_preset_for_region};
+use lumen_domain::secret_scrubber::StreamingSecretScrubber;
+use lumen_domain::storage::StateStorage;
+use lumen_domain::traffic_history::TrafficHistoryStorage;
+use lumen_domain::zapret_server_scope::{ZapretServerScope, resolve_server_ips};
 use lumen_engines::core_resource_updater::{
     ResourceUpdateEvent, ResourceUpdateResult, ResourceUpdateWorker,
 };
@@ -123,7 +123,7 @@ pub enum AppEvent {
     AdminSettingApplied { enabled: bool, elevated: bool, error: String },
     AutoSwitchTriggered(String),
     TransitionStateChanged { active: bool, text: String },
-    WarpGenerated(Result<lumen_core::warp_generator::WarpResult, lumen_core::warp_generator::WarpGenerationError>),
+    WarpGenerated(Result<lumen_domain::warp_generator::WarpResult, lumen_domain::warp_generator::WarpGenerationError>),
     AppUpdateChecked(Result<Option<crate::app_update_check::AppUpdate>, String>),
     DiagnosticsFinished(Result<PathBuf, String>),
     SubscriptionImportStatus(Option<String>),
@@ -478,12 +478,12 @@ impl AppController {
     /// and installs the trusted bootstrap-DNS cache, exactly like
     /// `AppController.__init__`.
     pub fn new() -> Self {
-        Self::with_storage(StateStorage::new(lumen_core::constants::state_file()))
+        Self::with_storage(StateStorage::new(lumen_domain::constants::state_file()))
     }
 
     /// Constructor with an explicit state file (tests and alternative roots).
     pub fn with_storage(storage: StateStorage) -> Self {
-        let _ = lumen_core::logging::configure_logging(&log_dir());
+        let _ = lumen_domain::logging::configure_logging(&log_dir());
         Self::setup_native(Self::with_data_root(storage, data_dir()))
     }
 
@@ -572,7 +572,7 @@ impl AppController {
 
     fn setup_native(mut controller: Self) -> Self {
         // `bootstrap_dns.configure_cache(DATA_DIR / "bootstrap-lkg.json")`.
-        lumen_core::config::bootstrap_dns::configure_cache(Some(
+        lumen_domain::config::bootstrap_dns::configure_cache(Some(
             data_dir().join("bootstrap-lkg.json"),
         ));
 
@@ -622,7 +622,7 @@ impl AppController {
         self.queue_internal(InternalEvent::SetDiscordProxy(enabled));
     }
 
-    pub fn report_warp_generation(&self, result: Result<lumen_core::warp_generator::WarpResult, lumen_core::warp_generator::WarpGenerationError>) {
+    pub fn report_warp_generation(&self, result: Result<lumen_domain::warp_generator::WarpResult, lumen_domain::warp_generator::WarpGenerationError>) {
         self.emit(AppEvent::WarpGenerated(result));
     }
 
@@ -1088,14 +1088,14 @@ impl AppController {
         for (configured, default) in [
             (
                 settings.xray_path.clone(),
-                lumen_core::constants::xray_path_default(),
+                lumen_domain::constants::xray_path_default(),
             ),
             (
                 settings.singbox_path.clone(),
-                lumen_core::constants::singbox_path_default(),
+                lumen_domain::constants::singbox_path_default(),
             ),
         ] {
-            let resolved = lumen_core::path_utils::resolve_configured_path(
+            let resolved = lumen_domain::path_utils::resolve_configured_path(
                 &configured,
                 Some(&default),
                 true,
@@ -1594,7 +1594,7 @@ impl AppController {
             return;
         }
         let mut routing = routing;
-        if !lumen_core::constants::ROUTING_MODES.contains(&routing.mode.as_str()) {
+        if !lumen_domain::constants::ROUTING_MODES.contains(&routing.mode.as_str()) {
             routing.mode = "rule".into();
         }
         self.state.routing = routing;
@@ -1622,7 +1622,7 @@ impl AppController {
         }
         let before = self.routing_signature(None);
         let routing =
-            lumen_core::routing_presets::build_routing_preset(&self.state.routing, &preset_id);
+            lumen_domain::routing_presets::build_routing_preset(&self.state.routing, &preset_id);
         let after = self.routing_signature(Some(&routing));
         if before == after {
             self.log(&format!("[routing] preset {preset_id} already active"));
@@ -1639,9 +1639,9 @@ impl AppController {
         let old_region = normalize_regional_preset(&self.state.settings.regional_preset.clone());
         let current_preset = self.state.routing.preset_id.clone();
         let target_preset =
-            lumen_core::routing_presets::equivalent_regional_preset(&current_preset, &region);
+            lumen_domain::routing_presets::equivalent_regional_preset(&current_preset, &region);
         let routing =
-            lumen_core::routing_presets::build_routing_preset(&self.state.routing, &target_preset);
+            lumen_domain::routing_presets::build_routing_preset(&self.state.routing, &target_preset);
         let routing_changed = self.state.routing.to_dict() != routing.to_dict();
         if old_region == region && !routing_changed {
             return false;
@@ -2033,7 +2033,7 @@ impl RuntimeController for AppController {
 
     fn update_traffic_session(
         &mut self,
-        stats: &BTreeMap<String, lumen_core::traffic_history::ProcessStatsUpdate>,
+        stats: &BTreeMap<String, lumen_domain::traffic_history::ProcessStatsUpdate>,
     ) {
         self.traffic_history.update_session(stats);
     }
@@ -2075,7 +2075,7 @@ impl ConnectionController for AppController {
     fn active_singbox_config_name(&self) -> String {
         self.readonly_config_name(
             "sing-box",
-            lumen_core::constants::SINGBOX_DEFAULT_CONFIG_NAME,
+            lumen_domain::constants::SINGBOX_DEFAULT_CONFIG_NAME,
             "sing-box",
             &self.state.settings.singbox_config_file.clone(),
         )
@@ -2084,7 +2084,7 @@ impl ConnectionController for AppController {
     fn active_xray_config_name(&self) -> String {
         self.readonly_config_name(
             "xray",
-            lumen_core::constants::XRAY_DEFAULT_CONFIG_NAME,
+            lumen_domain::constants::XRAY_DEFAULT_CONFIG_NAME,
             "xray",
             &self.state.settings.xray_config_file.clone(),
         )
@@ -2283,7 +2283,7 @@ impl AppController {
         self.save_queue.shutdown();
         lap("state", &mut phases);
         self.zapret_dns.sender.take();
-        lumen_core::diagnostics_uploader::configure_diagnostics_upload("", lumen_core::constants::APP_VERSION);
+        lumen_domain::diagnostics_uploader::configure_diagnostics_upload("", lumen_domain::constants::APP_VERSION);
         let summary = phases
             .iter()
             .map(|(name, took)| format!("{name}={}ms", took.as_millis()))
@@ -2307,7 +2307,7 @@ impl AppController {
         while !self.pending_core_logs.is_empty() {
             self.flush_core_logs();
         }
-        if !lumen_core::logging::shutdown_logging(true, Duration::from_secs(1)) {
+        if !lumen_domain::logging::shutdown_logging(true, Duration::from_secs(1)) {
             // A final file flush is still pending; nothing further can log.
         }
         self.request_event_loop_stop();

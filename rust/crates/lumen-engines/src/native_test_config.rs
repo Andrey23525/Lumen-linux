@@ -7,8 +7,8 @@ use std::collections::HashMap;
 use anyhow::{Result, anyhow, bail};
 use serde_json::{Map, Value, json};
 
-use lumen_core::models::Node;
-use lumen_core::probe_capabilities::{GROUP_TYPES, NON_PROXY_TYPES, node_protocol};
+use lumen_domain::models::Node;
+use lumen_domain::probe_capabilities::{GROUP_TYPES, NON_PROXY_TYPES, node_protocol};
 
 use crate::singbox::config_builder::build_singbox_outbound;
 use crate::singbox::runtime_planner::{ensure_awg3_windows_bind_workaround, normalize_openvpn_outbounds};
@@ -323,7 +323,7 @@ fn exclude_direct_group_members(config: &mut Value, root: &str) -> Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use lumen_core::models::Node;
+    use lumen_domain::models::Node;
     use serde_json::json;
 
     use super::*;

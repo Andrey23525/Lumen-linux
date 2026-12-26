@@ -4,11 +4,11 @@ use std::collections::HashSet;
 use std::io;
 use std::net::{Ipv4Addr, TcpListener};
 
-use lumen_core::constants::DEFAULT_XRAY_STATS_API_PORT;
-use lumen_core::models::{Node, int_field, str_field};
+use lumen_domain::constants::DEFAULT_XRAY_STATS_API_PORT;
+use lumen_domain::models::{Node, int_field, str_field};
 use serde_json::{Map, Value, json};
 
-pub use lumen_core::config::json_document::config_has_proxy_outbound;
+pub use lumen_domain::config::json_document::config_has_proxy_outbound;
 
 fn items<'a>(payload: &'a Value, key: &str) -> &'a [Value] {
     payload

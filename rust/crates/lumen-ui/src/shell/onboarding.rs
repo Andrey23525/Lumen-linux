@@ -15,7 +15,7 @@ use egui::{
     Rect, ScrollArea, Sense, Shape, Stroke, StrokeKind, TextEdit, Ui, Vec2, pos2, text::LayoutJob,
     vec2,
 };
-use lumen_core::{constants::APP_VERSION, i18n::tr};
+use lumen_domain::{constants::APP_VERSION, i18n::tr};
 
 use super::backdrop_blur::BackdropBlur;
 use super::motion;

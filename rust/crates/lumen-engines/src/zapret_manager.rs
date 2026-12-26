@@ -25,8 +25,8 @@ use tokio::sync::broadcast;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use lumen_core::constants::{base_dir, data_dir};
-use lumen_core::zapret_server_scope::{ZapretServerScope, build_scoped_args};
+use lumen_domain::constants::{base_dir, data_dir};
+use lumen_domain::zapret_server_scope::{ZapretServerScope, build_scoped_args};
 use lumen_platform::subprocess::{decode_output, hidden_command, run_text_owned};
 
 // ── Module constants ────────────────────────────────────────────────────────

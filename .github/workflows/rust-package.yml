@@ -41,7 +41,7 @@ jobs:
         run: |
           $version = python -c "from build_rust import read_rust_version; print(read_rust_version())"
           if ($LASTEXITCODE -ne 0 -or $version -notmatch '^\d+\.\d+\.\d+$') {
-            throw "Expected a stable X.Y.Z version in rust/Cargo.toml"
+            throw "Expected a stable X.Y.Z version in Cargo.toml"
           }
 
           $tags = @(git tag --list)
@@ -72,7 +72,7 @@ jobs:
         run: rustup default stable-x86_64-pc-windows-msvc
 
       - name: Run Rust tests
-        working-directory: rust
+        working-directory: .
         env:
           LUMEN_PARITY_DUMP: ${{ runner.temp }}\lumen-config-parity.json
         run: cargo test --locked --workspace --lib --tests

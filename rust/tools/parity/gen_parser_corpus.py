@@ -10,7 +10,7 @@ Inputs come from two places:
 Each input is replayed through the Python parser and the results (nodes
 without their random ``id``/``created_at``, errors, ``validate_node_outbound``
 and ``normalize_node_outbound``) are written to
-``rust/crates/lumen-core/tests/fixtures/parser_parity.json``.
+``domain/tests/fixtures/parser_parity.json``.
 
 Run from the repository root::
 
@@ -34,7 +34,7 @@ sys.path.insert(0, str(ROOT / "windows"))
 from xray_fluent import link_parser  # noqa: E402
 from xray_fluent.models import Node  # noqa: E402
 
-FIXTURE = ROOT / "rust" / "crates" / "lumen-core" / "tests" / "fixtures" / "parser_parity.json"
+FIXTURE = ROOT / "domain" / "tests" / "fixtures" / "parser_parity.json"
 MAX_INPUT_CHARS = 64_000
 
 UUID = "11111111-2222-3333-4444-555555555555"

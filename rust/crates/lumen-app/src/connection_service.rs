@@ -3,9 +3,9 @@
 use std::collections::HashSet;
 use std::path::PathBuf;
 
-use lumen_core::constants::{DEFAULT_DISCORD_SOCKS_PORT, DEFAULT_HTTP_PORT, DEFAULT_SOCKS_PORT};
-use lumen_core::models::{AppSettings, Node, bool_field, str_list, utc_now_iso};
-use lumen_core::routing_presets::{normalize_regional_preset, preset_requires_regional_geodata};
+use lumen_domain::constants::{DEFAULT_DISCORD_SOCKS_PORT, DEFAULT_HTTP_PORT, DEFAULT_SOCKS_PORT};
+use lumen_domain::models::{AppSettings, Node, bool_field, str_list, utc_now_iso};
+use lumen_domain::routing_presets::{normalize_regional_preset, preset_requires_regional_geodata};
 use lumen_engines::core_resource_updater::regional_geodata_installed;
 use lumen_engines::singbox::operations as singbox;
 use lumen_engines::xray::operations::{self as xray, SessionCapture, XrayRuntimeConfigView};
@@ -430,9 +430,9 @@ mod tests {
     use std::collections::BTreeMap;
     use std::time::Instant;
 
-    use lumen_core::link_parser::parse_single;
-    use lumen_core::models::RoutingSettings;
-    use lumen_core::traffic_history::ProcessStatsUpdate;
+    use lumen_domain::link_parser::parse_single;
+    use lumen_domain::models::RoutingSettings;
+    use lumen_domain::traffic_history::ProcessStatsUpdate;
     use lumen_engines::singbox::runtime_planner::SingboxRuntimePlan;
     use lumen_engines::xray::operations::{ActiveSessionView, OperationsController};
     use lumen_platform::process_traffic_collector::ProcessTrafficSnapshot;
@@ -887,12 +887,12 @@ mod tests {
         assert_eq!(effective.tun_default_outbound, "proxy");
         assert!(!effective.dns_geo_check);
         let rules = effective.to_dict();
-        let xray = lumen_core::routing_runtime::build_xray_gui_routing_rules(&rules, &json!({}));
+        let xray = lumen_domain::routing_runtime::build_xray_gui_routing_rules(&rules, &json!({}));
         assert_eq!(xray.last().unwrap()["outboundTag"], "proxy");
         let text = json!(xray).to_string();
         assert!(!text.contains("geoip:") && !text.contains("geosite:"));
-        assert!(lumen_core::routing_runtime::build_singbox_gui_route_rules(&rules).1.is_empty());
-        assert!(lumen_core::routing_runtime::build_singbox_gui_dns_rules(&rules).1.is_empty());
+        assert!(lumen_domain::routing_runtime::build_singbox_gui_route_rules(&rules).1.is_empty());
+        assert!(lumen_domain::routing_runtime::build_singbox_gui_dns_rules(&rules).1.is_empty());
         assert!(
             controller
                 .events

@@ -9,7 +9,7 @@
 use std::sync::mpsc::{Receiver, Sender};
 use std::time::Duration;
 
-use lumen_core::constants::{APP_NAME, app_icon_path};
+use lumen_domain::constants::{APP_NAME, app_icon_path};
 
 pub const APP_USER_MODEL_ID: &str = "Lumen.Lumen";
 

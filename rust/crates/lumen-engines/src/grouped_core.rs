@@ -2,7 +2,7 @@
 //! labelled copy while it matches the exact bundle used for this build.
 #[cfg(any(test, not(windows)))]
 use crate::xray::core_updater::{UpdateCancellation, sha256_file};
-use lumen_core::constants;
+use lumen_domain::constants;
 use std::path::{Path, PathBuf};
 
 pub(crate) fn singbox(exe: &Path) -> Option<PathBuf> {

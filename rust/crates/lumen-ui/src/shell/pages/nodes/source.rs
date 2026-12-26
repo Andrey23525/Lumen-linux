@@ -7,7 +7,7 @@ use egui::{
     Color32, FontId, Id, Popup, PopupCloseBehavior, Rect, RectAlign, ScrollArea, Sense,
     Stroke, Ui, pos2, text::LayoutJob, vec2,
 };
-use lumen_core::i18n::tr;
+use lumen_domain::i18n::tr;
 use serde_json::Value;
 
 use super::{Dialog, NodesPage, field, subscription};

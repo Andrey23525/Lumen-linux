@@ -6,15 +6,15 @@ use std::time::{Duration, Instant};
 
 use parking_lot::{Condvar, Mutex};
 
-use lumen_core::constants::{APP_VERSION, DIAGNOSTICS_UPLOAD_URL};
-use lumen_core::link_parser::repair_node_outbound_from_link;
-use lumen_core::models::{AppSettings, AppState};
-use lumen_core::routing_presets::{
+use lumen_domain::constants::{APP_VERSION, DIAGNOSTICS_UPLOAD_URL};
+use lumen_domain::link_parser::repair_node_outbound_from_link;
+use lumen_domain::models::{AppSettings, AppState};
+use lumen_domain::routing_presets::{
     ROUTING_PRESET_BLOCKED, build_routing_preset, normalize_regional_preset,
     normalize_routing_preset_for_region, repair_builtin_preset_service_routes,
 };
-use lumen_core::secret_scrubber::scrub_text_depth;
-use lumen_core::storage::{StateLoadError, StateStorage};
+use lumen_domain::secret_scrubber::scrub_text_depth;
+use lumen_domain::storage::{StateLoadError, StateStorage};
 
 use crate::app_controller::{AppController, AppEvent, DelayedAction};
 
@@ -227,15 +227,15 @@ fn write_pending_states(
 pub(crate) fn default_state() -> AppState {
     let mut state = AppState::default();
     state.routing = build_routing_preset(&state.routing, ROUTING_PRESET_BLOCKED);
-    state.settings.xray_path = lumen_core::path_utils::normalize_configured_path(
+    state.settings.xray_path = lumen_domain::path_utils::normalize_configured_path(
         &state.settings.xray_path,
-        Some(&lumen_core::constants::xray_path_default()),
+        Some(&lumen_domain::constants::xray_path_default()),
         true,
         true,
     );
-    state.settings.singbox_path = lumen_core::path_utils::normalize_configured_path(
+    state.settings.singbox_path = lumen_domain::path_utils::normalize_configured_path(
         &state.settings.singbox_path,
-        Some(&lumen_core::constants::singbox_path_default()),
+        Some(&lumen_domain::constants::singbox_path_default()),
         true,
         true,
     );
@@ -337,7 +337,7 @@ impl AppController {
         } else {
             ""
         };
-        lumen_core::diagnostics_uploader::configure_diagnostics_upload(upload_url, APP_VERSION);
+        lumen_domain::diagnostics_uploader::configure_diagnostics_upload(upload_url, APP_VERSION);
     }
 
     /// Python `set_data_passphrase`.

@@ -7,7 +7,7 @@ use egui::{
     Align2, Area, Color32, CursorIcon, Frame, Id, Key, Modifiers, Order, Rect, ScrollArea, Sense,
     Stroke, StrokeKind, Ui, pos2, vec2,
 };
-use lumen_core::i18n::tr;
+use lumen_domain::i18n::tr;
 
 use crate::shell::theme::Theme;
 use crate::shell::widgets;

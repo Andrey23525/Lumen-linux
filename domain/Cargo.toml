@@ -1,5 +1,5 @@
 [package]
-name = "lumen-core"
+name = "lumen-domain"
 version.workspace = true
 edition.workspace = true
 

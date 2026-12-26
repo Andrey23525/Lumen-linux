@@ -3,10 +3,10 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 
 use caseless::default_case_fold_str;
-use lumen_core::country_flags::detect_country;
-use lumen_core::link_parser::{normalize_node_outbound, parse_links_text, validate_node_outbound};
-use lumen_core::models::{AppSettings, AppState, Node};
-use lumen_core::pyjson::dumps_compact_sorted_ascii;
+use lumen_domain::country_flags::detect_country;
+use lumen_domain::link_parser::{normalize_node_outbound, parse_links_text, validate_node_outbound};
+use lumen_domain::models::{AppSettings, AppState, Node};
+use lumen_domain::pyjson::dumps_compact_sorted_ascii;
 use regex::{Regex, RegexBuilder};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};

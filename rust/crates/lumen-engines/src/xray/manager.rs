@@ -11,10 +11,10 @@ use std::sync::{Arc, mpsc};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use lumen_core::constants::{xray_config_file, xray_path_default};
-use lumen_core::core_log_limiter::CoreLogLimiter;
-use lumen_core::path_utils::resolve_configured_path;
-use lumen_core::pyjson;
+use lumen_domain::constants::{xray_config_file, xray_path_default};
+use lumen_domain::core_log_limiter::CoreLogLimiter;
+use lumen_domain::path_utils::resolve_configured_path;
+use lumen_domain::pyjson;
 use lumen_platform::subprocess::{
     RunError, decode_output, hidden_command, is_windows_shutting_down, check_core, run_text_owned,
     spawn_core_merged,
@@ -566,7 +566,7 @@ fn xray_command_for(exe: &Path, image: &Path) -> Command {
             command.env("XRAY_LOCATION_ASSET", dir);
         }
     }
-    if let Some(dir) = lumen_core::geodata_resources::active_user_geodata_dir() {
+    if let Some(dir) = lumen_domain::geodata_resources::active_user_geodata_dir() {
         command.env("XRAY_LOCATION_ASSET", dir);
     }
     command

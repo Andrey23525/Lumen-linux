@@ -1,7 +1,7 @@
 use std::{fs, path::Path, time::Duration};
 
 use anyhow::Result;
-use lumen_core::{
+use lumen_domain::{
     constants::set_base_dir,
     geodata_resources::{GEODATA_METADATA_NAME, china_singbox_rule_sets},
     models::RoutingSettings,

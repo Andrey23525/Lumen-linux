@@ -4,13 +4,13 @@ All agents porting Python modules into the Rust workspace MUST follow these rule
 
 ## Workspace layout
 
-- `rust/crates/lumen-core` — domain logic: parsing, config building, storage, i18n, crypto, presets, subscriptions, diagnostics.
+- `domain/` — domain crate `lumen-domain`, domain logic: parsing, config building, storage, i18n, crypto, presets, subscriptions, diagnostics.
 - `rust/crates/lumen-platform` — Windows OS primitives (registry, WinINet, Toolhelp, ICMP, DPAPI, power events, single instance, startup).
 - `rust/crates/lumen-engines` — xray/sing-box process management, Clash API, gRPC stats, core updaters.
 - `rust/crates/lumen-app` — controller/orchestration (headless; tokio).
 - `rust/crates/lumen-ui` — egui frontend.
 
-Python sources live in `windows/xray_fluent/`. Port modules 1:1 by file: `link_parser.py` → `crates/lumen-core/src/link_parser.rs` (or a module folder `link_parser/mod.rs` + submodules for big files).
+Python sources live in `windows/xray_fluent/`. Port modules 1:1 by file: `link_parser.py` → `domain/src/link_parser.rs` (or a module folder `link_parser/mod.rs` + submodules for big files).
 
 ## Code style
 
@@ -37,7 +37,7 @@ State/config files must remain byte-compatible with the Python client:
 
 ## Windows APIs
 
-- Use the `windows` crate (`workspace = true`) with only the features already listed in the workspace `Cargo.toml`. If you need a missing feature, ADD it to the root `rust/Cargo.toml` windows dependency list (alphabetical order) and mention it in your report.
+- Use the `windows` crate (`workspace = true`) with only the features already listed in the workspace `Cargo.toml`. If you need a missing feature, ADD it to the root `Cargo.toml` windows dependency list (alphabetical order) and mention it in your report.
 - Registry: `winreg` crate.
 
 ## Building

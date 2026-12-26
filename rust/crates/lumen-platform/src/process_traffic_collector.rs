@@ -14,8 +14,8 @@ use serde_json::{Map, Value};
 
 use crate::win_proc_monitor::{monotonic_seconds, process_name_from_pid};
 
-/// Mirror of `lumen_core::constants::SINGBOX_CLASH_API_PORT`; the crate
-/// boundary (lumen-core depends on lumen-platform) forbids the import.
+/// Mirror of `lumen_domain::constants::SINGBOX_CLASH_API_PORT`; the crate
+/// boundary (lumen-domain depends on lumen-platform) forbids the import.
 pub const SINGBOX_CLASH_API_PORT: u16 = 19090;
 
 const HIDDEN_PROCESSES: [&str; 2] = ["xray.exe", "sing-box.exe"];
@@ -56,7 +56,7 @@ impl ConnectionRouteClassifier for UnroutedClassifier {
     }
 }
 
-/// Glue to the lumen-core services that cannot be imported directly (lumen-core
+/// Glue to the lumen-domain services that cannot be imported directly (lumen-domain
 /// depends on lumen-platform). lumen-app implements this once, forwarding to
 /// `ClashApiClient`, `RouteClassifier::new` and `i18n::tr`.
 pub trait CoreServices {

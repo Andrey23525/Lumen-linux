@@ -1,10 +1,10 @@
 //! Persisted fetch metadata and conditional refresh job preparation.
 
 use chrono::{DateTime, NaiveDateTime, TimeDelta, Utc};
-use lumen_core::constants::SUBSCRIPTION_PARSER_REVISION;
-use lumen_core::models::{AppSettings, AppState, Node, int_field, str_field};
-use lumen_core::secret_scrubber::scrub_text;
-use lumen_core::subscription::response::SubscriptionResponse;
+use lumen_domain::constants::SUBSCRIPTION_PARSER_REVISION;
+use lumen_domain::models::{AppSettings, AppState, Node, int_field, str_field};
+use lumen_domain::secret_scrubber::scrub_text;
+use lumen_domain::subscription::response::SubscriptionResponse;
 use rand::Rng;
 use sha2::{Digest, Sha256};
 use serde_json::{Value, json};

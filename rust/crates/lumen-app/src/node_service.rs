@@ -4,11 +4,11 @@ use std::collections::HashSet;
 use std::time::Duration;
 
 use caseless::default_case_fold_str;
-use lumen_core::country_flags::detect_country;
-use lumen_core::link_parser::{
+use lumen_domain::country_flags::detect_country;
+use lumen_domain::link_parser::{
     normalize_node_outbound, parse_links_text, py_str_or, py_truthy, validate_node_outbound,
 };
-use lumen_core::models::{AppState, Node};
+use lumen_domain::models::{AppState, Node};
 use serde_json::{Map, Value};
 
 use crate::subscription_service::{
@@ -371,8 +371,8 @@ impl NodeService<'_> {
 #[cfg(test)]
 #[test]
 fn applying_not_modified_preserves_nodes_and_quota_and_refreshes_cache() {
-    use lumen_core::constants::SUBSCRIPTION_PARSER_REVISION;
-    use lumen_core::subscription::response::SubscriptionResponse;
+    use lumen_domain::constants::SUBSCRIPTION_PARSER_REVISION;
+    use lumen_domain::subscription::response::SubscriptionResponse;
     use serde_json::json;
 
     use crate::subscription_worker::{SubscriptionDownload, SubscriptionJob, SubscriptionJobKind};
