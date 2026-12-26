@@ -10,7 +10,7 @@ use lumen_domain::link_parser::{
     MAX_IMPORT_BYTES, is_happ_auto_placeholder, normalize_node_outbound, parse_links_text,
     validate_node_outbound,
 };
-use lumen_domain::models::Node;
+use lumen_domain::models::{DEFAULT_SUBSCRIPTION_HWID, Node};
 use lumen_domain::paths::get_install_id;
 use lumen_domain::pyjson;
 use lumen_domain::subscription::{
@@ -23,6 +23,7 @@ use lumen_domain::subscription::{
 };
 use regex::Regex;
 use serde_json::{Value, json};
+use url::Url;
 
 use super::SubscriptionJob;
 
@@ -156,9 +157,29 @@ impl Candidate {
             .collect()
     }
 
+    fn provider_stub(&self) -> bool {
+        self.is_client_stub()
+            || self.nodes.iter().any(|node| {
+                matches!(node.server.trim(), "0.0.0.0" | "::") && node.port <= 1
+            })
+    }
+
     fn finish(self) -> (SubscriptionResponse, Vec<String>) {
         (self.response, self.errors)
     }
+}
+
+struct ProfilePass {
+    attempts: Vec<String>,
+    last_response: SubscriptionResponse,
+    first_info: Option<serde_json::Map<String, Value>>,
+    provider_stub: bool,
+    permanent: bool,
+}
+
+enum PassOutcome {
+    Accepted(SubscriptionResponse, Vec<String>),
+    Rejected(ProfilePass),
 }
 
 type RequestFuture<'a> =
@@ -236,17 +257,76 @@ pub(super) async fn fetch_with(
     };
     let hwid = request_hwid(&job.hwid, machine)?;
     let magvpn = job.client_profile.is_empty() && needs_magvpn_variants(&url, &job.user_agent);
-    let profiles = profiles(job, &hwid, magvpn);
-    let mut attempts = Vec::new();
-    let mut first_info = None;
-    let mut last_response = SubscriptionResponse::default();
     let provider = provider_id(&url);
     let network = if job.use_proxy_tun {
         "proxy-tun"
     } else {
         "direct"
     };
-    for profile in &profiles {
+    let primary_profiles = profiles(job, &hwid, magvpn);
+    let first = fetch_pass(
+        requester,
+        job,
+        &url,
+        &primary_profiles,
+        &hwid,
+        magvpn,
+        provider.as_deref(),
+        network,
+    )
+    .await?;
+    let mut rejected = match first {
+        PassOutcome::Accepted(response, errors) => return Ok((response, errors)),
+        PassOutcome::Rejected(rejected) => rejected,
+    };
+    if rejected.provider_stub && !rejected.permanent && hwid != DEFAULT_SUBSCRIPTION_HWID {
+        // Some panels reject unknown device IDs with a stub while accepting
+        // the generic HWID. Retry once with it before giving up.
+        let fallback_profiles = profiles(job, DEFAULT_SUBSCRIPTION_HWID, magvpn);
+        let fallback = fetch_pass(
+            requester,
+            job,
+            &url,
+            &fallback_profiles,
+            DEFAULT_SUBSCRIPTION_HWID,
+            magvpn,
+            provider.as_deref(),
+            network,
+        )
+        .await?;
+        match fallback {
+            PassOutcome::Accepted(response, errors) => return Ok((response, errors)),
+            PassOutcome::Rejected(second) => {
+                rejected.attempts.extend(second.attempts);
+                rejected.last_response = second.last_response;
+                rejected.first_info = rejected.first_info.or(second.first_info);
+            }
+        }
+    }
+    let mut last_response = rejected.last_response;
+    last_response.userinfo = rejected.first_info.unwrap_or_default();
+    Ok((
+        last_response,
+        collapse_attempts(rejected.attempts, &primary_profiles),
+    ))
+}
+
+async fn fetch_pass(
+    requester: &impl Requester,
+    job: &SubscriptionJob,
+    url: &Url,
+    profiles: &[ClientProfile],
+    hwid: &str,
+    magvpn: bool,
+    provider: Option<&str>,
+    network: &str,
+) -> Result<PassOutcome, String> {
+    let mut attempts = Vec::new();
+    let mut first_info = None;
+    let mut last_response = SubscriptionResponse::default();
+    let mut provider_stub = false;
+    let mut permanent = false;
+    for profile in profiles {
         let mut fetched = requester.request(job, url.as_str(), profile).await;
         let retried = fetched
             .as_ref()
@@ -265,7 +345,7 @@ pub(super) async fn fetch_with(
                     )
                 });
                 push_unique(&mut attempts, message);
-                let permanent = matches!(http_status(&error), Some(404 | 410));
+                let terminal = matches!(http_status(&error), Some(404 | 410));
                 if let SubscriptionFetcherError::Http {
                     status, headers, ..
                 } = error
@@ -276,14 +356,15 @@ pub(super) async fn fetch_with(
                         ..Default::default()
                     };
                 }
-                if !retried && permanent {
+                if !retried && terminal {
+                    permanent = true;
                     break;
                 }
                 continue;
             }
         };
         let mut candidate = parse_candidate(payload, &profile.name).await?;
-        if let Some(provider) = &provider {
+        if let Some(provider) = provider {
             candidate
                 .response
                 .userinfo
@@ -295,14 +376,18 @@ pub(super) async fn fetch_with(
             .userinfo
             .insert("networkPath".into(), json!(network));
         if candidate.response.not_modified {
-            return Ok(candidate.finish());
+            let (response, errors) = candidate.finish();
+            return Ok(PassOutcome::Accepted(response, errors));
         }
         if first_info.is_none() {
             first_info = Some(candidate.response.userinfo.clone());
         }
         if !candidate.auto_placeholders().is_empty() {
-            match fetch_happ(requester, job, url.as_str(), &hwid).await {
-                Ok(happ) => return Ok(resolve_auto(candidate, happ)),
+            match fetch_happ(requester, job, url.as_str(), hwid).await {
+                Ok(happ) => {
+                    let (response, errors) = resolve_auto(candidate, happ);
+                    return Ok(PassOutcome::Accepted(response, errors));
+                }
                 Err(error) => {
                     push_unique(
                         &mut attempts,
@@ -312,6 +397,7 @@ pub(super) async fn fetch_with(
                     candidate.response.text.clear();
                     last_response = candidate.response;
                     if matches!(http_status(&error), Some(404 | 410)) {
+                        permanent = true;
                         break;
                     }
                     continue;
@@ -320,7 +406,7 @@ pub(super) async fn fetch_with(
         }
         if candidate.accepted() {
             if magvpn {
-                let merged = match fetch_happ(requester, job, url.as_str(), &hwid).await {
+                let merged = match fetch_happ(requester, job, url.as_str(), hwid).await {
                     Ok(happ) => merge_magvpn(&candidate.response.text, happ),
                     Err(error) => Err(error.to_string()),
                 };
@@ -332,8 +418,10 @@ pub(super) async fn fetch_with(
                     }
                 }
             }
-            return Ok(candidate.finish());
+            let (response, errors) = candidate.finish();
+            return Ok(PassOutcome::Accepted(response, errors));
         }
+        provider_stub |= candidate.provider_stub();
         attempts.push(format!(
             "{}{}: {}",
             profile.name,
@@ -343,8 +431,13 @@ pub(super) async fn fetch_with(
         candidate.response.text.clear();
         last_response = candidate.response;
     }
-    last_response.userinfo = first_info.unwrap_or_default();
-    Ok((last_response, collapse_attempts(attempts, &profiles)))
+    Ok(PassOutcome::Rejected(ProfilePass {
+        attempts,
+        last_response,
+        first_info,
+        provider_stub,
+        permanent,
+    }))
 }
 
 fn profiles(job: &SubscriptionJob, hwid: &str, magvpn: bool) -> Vec<ClientProfile> {
@@ -677,6 +770,8 @@ mod tests {
     }]"#;
     const PHYSICAL: &str =
         "vless://00000000-0000-0000-0000-000000000001@node.example:443?encryption=none#node";
+    const STUB: &str =
+        "vless://00000000-0000-0000-0000-000000000000@0.0.0.0:1?encryption=none&type=tcp&security=none#unsupported";
 
     fn candidate(body: &str, profile: &str) -> Candidate {
         Candidate::parse(
@@ -792,6 +887,27 @@ mod tests {
         let (response, errors) = fetch_with(&job("https://other.example/tsub/29332"), &requester).await.unwrap();
         assert!(!response.text.is_empty() && errors.is_empty());
         assert_eq!(profiles_called(&requester), ["Lumen"]);
+    }
+
+    #[tokio::test]
+    async fn provider_stub_retries_profiles_with_default_hwid() {
+        let requester = scripted(|_, index| {
+            if index < 9 {
+                Ok(STUB.into())
+            } else {
+                Ok(REAL.into())
+            }
+        });
+        let mut job = job("https://sub.example/path");
+        job.hwid = "custom-device-id".into();
+        let (response, errors) = fetch_with(&job, &requester).await.unwrap();
+        assert!(errors.is_empty(), "{errors:?}");
+        assert!(response.text.contains("one.example"));
+        let calls = requester.calls.lock().unwrap();
+        assert_eq!(calls.len(), 10);
+        assert_eq!(calls[0].2["x-hwid"], "custom-device-id");
+        assert_eq!(calls[9].1, "Lumen");
+        assert_eq!(calls[9].2["x-hwid"], DEFAULT_SUBSCRIPTION_HWID);
     }
 
     #[tokio::test]
