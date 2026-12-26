@@ -1,11 +1,74 @@
 from __future__ import annotations
 
 from pathlib import Path
+import sys
 import zipfile
 
 import pytest
 
 import build_qml
+import build_rust
+
+
+def test_probe_driver_is_temporary_and_errors_are_reported(tmp_path, monkeypatch):
+    source = tmp_path / "opengl32sw.dll"
+    source.write_bytes(b"mesa")
+    driver = tmp_path / "opengl32.dll"
+    monkeypatch.setenv("LUMEN_CI_OPENGL_DLL", str(source))
+
+    def failed_probe(args, **kwargs):
+        assert driver.read_bytes() == b"mesa"
+        return build_rust.subprocess.CompletedProcess(args, 2, b"", b"renderer failed")
+
+    monkeypatch.setattr(build_rust.subprocess, "run", failed_probe)
+    with pytest.raises(RuntimeError, match="startup-probe-file.*exit 2.*renderer failed"):
+        with build_rust._probe_renderer(tmp_path):
+            build_rust.verify_executable(tmp_path, tmp_path, "3.0.0")
+    assert not driver.exists()
+    driver.write_bytes(b"existing")
+    with pytest.raises(FileExistsError):
+        with build_rust._probe_renderer(tmp_path):
+            pytest.fail("unexpected overwrite")
+    assert driver.read_bytes() == b"existing"
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows packaging command")
+def test_rust_build_requires_naiveproxy_runtime(tmp_path: Path, monkeypatch, capsys) -> None:
+    core = tmp_path / "core"
+    singbox = core / "sing-box-extended"
+    singbox.mkdir(parents=True)
+    for binary in (core / "xray.exe", core / "wintun.dll", singbox / "sing-box.exe"):
+        binary.touch()
+    monkeypatch.setattr(build_qml, "CORE_DIR", core)
+    monkeypatch.setattr(sys, "argv", ["build.py"])
+
+    with pytest.raises(SystemExit, match="2"):
+        build_rust.main()
+    assert "libcronet.dll" in capsys.readouterr().err
+
+
+def test_rust_staging_keeps_legacy_launcher_and_uses_fresh_data(tmp_path: Path, monkeypatch) -> None:
+    executable = tmp_path / "compiled-lumen.exe"
+    executable.write_bytes(b"rust-launcher")
+    core = tmp_path / "core"
+    core.mkdir()
+    (core / "xray.exe").write_bytes(b"core-fixture")
+    monkeypatch.setattr(build_qml, "CORE_DIR", core)
+    for name in ("ZAPRET_DIR", "DATA_TEMPLATES_DIR", "DROUTE_BUNDLE_DIR", "ASSETS_DIR"):
+        directory = tmp_path / name.lower()
+        directory.mkdir()
+        monkeypatch.setattr(build_qml, name, directory)
+    monkeypatch.setattr(build_qml, "_validate_droute_bundle", lambda _: "fixture")
+    app = tmp_path / "app"
+
+    build_rust.stage_release(executable, app)
+
+    assert (app / "Lumen.exe").read_bytes() == executable.read_bytes()
+    assert (app / "LumenKVN.exe").read_bytes() == executable.read_bytes()
+    assert (app / "core" / "xray.exe").is_file()
+    assert not (app / "_internal").exists()
+    with pytest.raises(RuntimeError, match="must be empty"):
+        build_rust.stage_release(executable, app)
 
 
 def test_bundled_droute_matches_latest_verified_release() -> None:

@@ -279,18 +279,27 @@ TLS, REALITY, отпечатки uTLS, Vision, поддерживаемые ре
 
 **Профили и конфиденциальность.** Используйте проверенных провайдеров, не публикуйте экспортированные учётные данные и включайте авторизацию при доступе к прокси из локальной сети. Другие VPN-клиенты могут конфликтовать с Lumen.
 
+
+## Star History
+
+<a href="https://www.star-history.com/?repos=krambovic%2Flumen&type=date&legend=top-right">
+ <picture>
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=krambovic/lumen&type=date&theme=dark&legend=top-left" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=krambovic/lumen&type=date&legend=top-left" />
+   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=krambovic/lumen&type=date&legend=top-left" />
+ </picture>
+</a>
+
 ## Разработка
 
 <details>
 <summary>Сборка Windows, Linux или Android из исходников</summary>
 
-**Windows** использует Python и PyQt6/QML. Для полной сборки также необходимы сетевые ядра, геоданные и ресурсы упаковки.
+**Windows** использует Rust и egui. Установите Rust с x64 MSVC, Windows SDK, Python 3.12 или новее и Inno Setup 6. Добавьте Xray, sing-box с патчами проекта и его DLL Cronet, Wintun и геоданные в `windows/core` по примеру сценария сборки Windows в CI.
 
 ```powershell
 cd windows
-python -m pip install -r requirements.txt
-python run_qml.py
-python build_qml.py
+python build.py
 ```
 
 **Linux** использует общий десктопный код из `windows/`; в `linux/` лежат только лаунчер и упаковка.
@@ -300,6 +309,8 @@ cd linux
 ./run.sh        # создаёт venv и запускает Lumen
 # или: python3 -m pip install -r requirements.txt && python3 run_qml.py
 ```
+
+Установщик и portable-архив появятся в `rust/dist`. Для локальной проверки распакованного приложения используйте `python build.py --no-zip --no-installer --stage-dir <пустой-каталог>`. Эталонный клиент Python/QML по-прежнему запускается командой `python run_qml.py` после установки зависимостей из `windows/requirements.txt`.
 
 **Android** использует Kotlin и Jetpack Compose. Настройте JDK 17 и Android SDK.
 
