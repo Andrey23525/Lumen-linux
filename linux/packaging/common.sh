@@ -47,6 +47,7 @@ stage_lumen_root() {
     fi
     if [ -d windows/core ]; then
         cp -a windows/core "$root/usr/lib/lumen/core"
+        find "$root/usr/lib/lumen/core" -type f -name '*.bak' -delete
     fi
     install -Dm644 linux/lumen.desktop \
         "$root/usr/share/applications/org.lumen.Lumen.desktop"

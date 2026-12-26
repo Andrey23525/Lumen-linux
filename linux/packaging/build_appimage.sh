@@ -35,8 +35,8 @@ exec "$HERE/usr/lib/lumen/Lumen" "$@"
 EOF
 chmod +x "$APP_DIR/AppRun"
 
-cp linux/lumen.desktop "$APP_DIR/$APP_ID.desktop"
-cp windows/assets/Lumen.png "$APP_DIR/lumen.png"
+install -Dm644 linux/lumen.desktop "$APP_DIR/$APP_ID.desktop"
+install -Dm644 windows/assets/Lumen.png "$APP_DIR/lumen.png"
 
 mkdir -p "$DIST_DIR"
 OUTPUT="$DIST_DIR/$APP_NAME-$VERSION-$ARCH.AppImage"
