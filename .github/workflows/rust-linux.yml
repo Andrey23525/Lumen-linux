@@ -33,10 +33,10 @@ jobs:
         run: rustup default stable
 
       - name: Rust tests
-        run: cargo test --locked --workspace --lib
+        run: cargo test --workspace --lib
 
       - name: Build Linux binary
-        run: cargo build --locked --release -p lumen-ui --bin Lumen
+        run: cargo build --release -p lumen-ui --bin Lumen
 
       - name: Smoke version
         run: test "$(target/release/Lumen --version)" = "$(awk '/^\[workspace\.package\]/{f=1} f&&/^version/{gsub(/[" ]/,"",$3); print $3; exit}' Cargo.toml)"

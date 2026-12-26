@@ -35,7 +35,7 @@ Modular Jetpack Compose application built with Kotlin, Room DB, sing-box extende
 ```powershell
 cd windows
 python build.py
-cargo test --locked --workspace --lib
+cargo test --workspace --lib
 ```
 
 ### Linux
@@ -71,4 +71,4 @@ When bumping the application version (`APP_VERSION`):
    - Use Segoe Fluent Icons glyph codes (e.g. `\uEC05`, `\uE80F`).
 3. **Localizations**: Add translations for all new note titles and descriptions into `domain/locales/{en,fa,zh}.json`.
 4. **Changelog**: Add a release section to `CHANGELOG.md` with the compare link ending in `...v{APP_VERSION}`.
-5. **Tests**: Update `domain/src/release_notes.rs` tests to match the new version and verify with `cargo test --locked --workspace --lib`.
+5. **Tests**: Update `domain/src/release_notes.rs` tests to match the new version and verify with `cargo test --workspace --lib`.

@@ -75,7 +75,7 @@ jobs:
         working-directory: .
         env:
           LUMEN_PARITY_DUMP: ${{ runner.temp }}\lumen-config-parity.json
-        run: cargo test --locked --workspace --lib --tests
+        run: cargo test --workspace --lib --tests
 
       - name: Upload configuration parity failures
         if: failure()

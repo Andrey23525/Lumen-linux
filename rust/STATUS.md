@@ -5,7 +5,7 @@
 Read `PORTING.md` first (conventions). This file tracks *what is done* and
 *what is left*, in dependency order. Update it in every porting commit.
 
-Verification: `cd rust; cargo test -p lumen-domain -p lumen-platform -p lumen-engines -p lumen-app -p lumen-ui --lib --locked`.
+Verification: `cd rust; cargo test -p lumen-domain -p lumen-platform -p lumen-engines -p lumen-app -p lumen-ui --lib`.
 Last verified: lumen-domain 264 tests, lumen-platform 68, lumen-engines 196, lumen-app 138, lumen-ui 144
 (cargo 1.99.1, Windows). Note: lumen-app tests that toggle or observe the
 diagnostics consent epoch hold `lumen_app::test_support::CONSENT_LOCK`

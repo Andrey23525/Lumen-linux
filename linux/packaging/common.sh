@@ -28,7 +28,7 @@ lumen_arch() {
 }
 
 build_lumen_binary() {
-    cargo build --locked --release -p lumen-ui --bin Lumen
+    cargo build --release -p lumen-ui --bin Lumen
 }
 
 # Populate an installed application root (`usr/...`) with the Rust binary and

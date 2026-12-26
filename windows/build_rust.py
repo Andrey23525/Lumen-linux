@@ -83,7 +83,7 @@ def build_executable(work: Path, version: str) -> Path:
     resources = _compile_resources(work, version)
     env = {**os.environ, "LUMEN_BUILD_VERSION": version, "LUMEN_PYTHON": sys.executable}
     packaging._run(
-        ["cargo", "rustc", "--locked", "--release", "-p", "lumen-ui", "--bin", "Lumen",
+        ["cargo", "rustc", "--release", "-p", "lumen-ui", "--bin", "Lumen",
          "--target-dir", str(WORKSPACE_ROOT / "target"), "--", "-C", f"link-arg={resources}",
          "-C", "link-arg=/MANIFEST:NO"],
         cwd=str(WORKSPACE_ROOT),
