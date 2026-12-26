@@ -22,9 +22,10 @@ The Linux client is built from the Rust/egui workspace in the repository root
   (show, connect, next server, routing presets, restart as administrator, exit).
 - **System font fallback** — fontconfig supplies UI, CJK, Persian/Arabic and
   symbol glyphs.
-- **Connection balancer** — select Xray-compatible servers in the server list,
-  right-click and choose “Create balancer”; least-ping, round-robin and random
-  strategies are available.
+- **Connection balancer** — select any servers in the server list, right-click
+  and choose “Create balancer”; least-ping, round-robin and random strategies
+  are available. Hysteria2, TUIC, WireGuard/AWG and other sing-box-only
+  protocols run through local sing-box backends.
 - **Desktop integration** — running from source or an AppImage writes a
   per-user `org.lumen.Lumen.desktop` and icon, so the panel shows the Lumen icon
   on both Wayland and X11.

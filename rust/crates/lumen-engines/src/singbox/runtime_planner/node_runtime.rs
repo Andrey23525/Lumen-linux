@@ -5,6 +5,7 @@
 use serde_json::Value;
 
 use super::{is_falsy_json, json_str, json_str_field, json_str_or, lower_trim};
+use lumen_domain::config::balancer::is_balancer_node;
 use lumen_domain::models::Node;
 
 /// Python `is_xray_exclusive_node`: return True only for nodes that require
@@ -137,7 +138,8 @@ fn singbox_utls_fingerprint_supported(value: Option<&Value>) -> bool {
 /// Python `node_uses_xray_sidecar`: Auto TUN only — sing-box keeps the tunnel
 /// and Xray carries the server.
 pub fn node_uses_xray_sidecar(node: Option<&Node>, preference: &str) -> bool {
-    preference == "auto" && node.is_some() && is_xray_exclusive_node(node)
+    node.is_some_and(is_balancer_node)
+        || (preference == "auto" && node.is_some() && is_xray_exclusive_node(node))
 }
 
 /// Python `xray_only_message`.

@@ -69,7 +69,7 @@ TCP/ICMP checks measure address reachability; real-proxy checks test traffic thr
 
 **Windows** — switch compatible sing-box servers without restarting the core in TUN or system-proxy mode. Use Xray for profiles that need it, zapret presets for DPI bypass, Discord routing, tray controls and profile backups.
 
-**Linux** — connect through the local SOCKS/HTTP proxy or TUN (VPN) mode, with system-proxy support for GNOME and KDE. Select multiple servers to create an Xray load balancer. The tray icon and menu use StatusNotifier/KSNI; closing the window hides Lumen to the tray. Built from the same Rust workspace and shared `domain` crate as Windows; TUN requires root or `CAP_NET_ADMIN`. See [`linux/README.md`](linux/README.md).
+**Linux** — connect through the local SOCKS/HTTP proxy or TUN (VPN) mode, with system-proxy support for GNOME and KDE. Select multiple servers to create a load balancer across all supported protocols. The tray icon and menu use StatusNotifier/KSNI; closing the window hides Lumen to the tray. Built from the same Rust workspace and shared `domain` crate as Windows; TUN requires root or `CAP_NET_ADMIN`. See [`linux/README.md`](linux/README.md).
 
 **Android** — connect through Android VPN or run a local proxy. Control the connection from widgets and Quick Settings, configure SOCKS5 credentials and receive lightweight update notifications. Manual server changes restart the connection.
 

@@ -4,6 +4,7 @@
 //! node: inbounds, outbounds, DNS and route contracts, TUN specifics, the
 //! Clash API contract and migrations of imported configs.
 
+mod balancer;
 mod bootstrap;
 mod chain;
 mod dns;
@@ -31,6 +32,10 @@ pub use bootstrap::{
     has_tun_inbound, payload_server_hosts, prefetch_endpoint_addresses,
     prefetch_payload_endpoints, prime_endpoint_resolution, resolve_endpoint_addresses,
     strip_legacy_awg15_fields, AWG3_DIRECT_DETOUR_TAG,
+};
+pub use balancer::{
+    BalancerBackend, inject_balancer_backends, inject_balancer_rules,
+    patch_sidecar_balancer_outbounds,
 };
 pub use chain::{
     apply_singbox_proxy_chain, ensure_full_config_proxy_alias, ensure_singbox_hot_switch_selector,

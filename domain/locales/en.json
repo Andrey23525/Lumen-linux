@@ -1760,11 +1760,11 @@
   "Создать балансировщик ({count})": "Create balancer ({count})",
   "Создать балансировщик из выбранных": "Create balancer from selected",
   "Балансировщик соединений": "Connection balancer",
-  "Соединения распределяются между выбранными серверами. Используйте Xray-совместимые протоколы (без Hysteria2/TUIC/WireGuard).": "Connections are distributed across the selected servers. Use Xray-compatible protocols (no Hysteria2/TUIC/WireGuard).",
   "Авто (минимальный пинг)": "Auto (lowest ping)",
   "По очереди": "Round robin",
   "Случайно": "Random",
   "Имя балансировщика": "Balancer name",
   "Например: Балансировщик": "For example: Balancer",
-  "Для балансировщика выберите минимум два сервера.": "Select at least two servers for the balancer."
+  "Для балансировщика выберите минимум два сервера.": "Select at least two servers for the balancer.",
+  "Соединения распределяются между выбранными серверами. Поддерживаются все протоколы, включая Hysteria2, TUIC и WireGuard.": "Connections are distributed across the selected servers. All protocols are supported, including Hysteria2, TUIC and WireGuard."
 }

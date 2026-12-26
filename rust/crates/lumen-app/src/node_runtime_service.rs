@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, btree_map::Entry};
 use std::future::Future;
 
 use lumen_domain::country_flags::{detect_country, resolve_countries};
+use lumen_domain::config::balancer::is_balancer_node;
 use lumen_domain::link_parser::{
     normalize_node_outbound, py_str_or, repair_node_outbound_from_link, validate_node_outbound,
 };
@@ -157,6 +158,11 @@ pub fn is_native_singbox_only_node(node: Option<&Node>) -> bool {
 }
 
 pub fn proxy_core_for_node(node: Option<&Node>, preference: &str) -> &'static str {
+    // Generated balancers use the sing-box frontend plus the Xray sidecar so
+    // sing-box-only protocols can participate too.
+    if node.is_some_and(is_balancer_node) {
+        return "singbox";
+    }
     match preference {
         "xray" => "xray",
         "singbox" => "singbox",
@@ -166,6 +172,9 @@ pub fn proxy_core_for_node(node: Option<&Node>, preference: &str) -> &'static st
 }
 
 pub fn node_supported_by_core(node: Option<&Node>, preference: &str) -> bool {
+    if node.is_some_and(is_balancer_node) {
+        return true;
+    }
     match preference {
         "auto" => true,
         "xray" => !is_native_singbox_only_node(node),

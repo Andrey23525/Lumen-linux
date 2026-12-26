@@ -169,6 +169,8 @@ impl XrayManager {
     }
 
     fn validate(&self, exe: &Path, config: &Value) -> (bool, String) {
+        let mut config = config.clone();
+        lumen_domain::config::xray_flat::flatten_legacy_xray_outbounds(&mut config);
         let result = (|| {
             let dir = self.config_dir();
             fs::create_dir_all(dir)?;
@@ -176,7 +178,7 @@ impl XrayManager {
                 .prefix("xray-check-")
                 .suffix(".json")
                 .tempfile_in(dir)?;
-            write_config(&mut file, config)?;
+            write_config(&mut file, &config)?;
             let path = file.into_temp_path();
             let mut command = xray_command(exe);
             command.args(["run", "-test", "-c"]).arg(&path);
@@ -209,6 +211,8 @@ impl XrayManager {
         prevalidated: bool,
         ready_timeout: Duration,
     ) -> bool {
+        let mut config = config.clone();
+        lumen_domain::config::xray_flat::flatten_legacy_xray_outbounds(&mut config);
         let Some(exe) = (!xray_path.trim().is_empty())
             .then(|| resolve_xray_path(xray_path))
             .flatten()
@@ -219,7 +223,7 @@ impl XrayManager {
             return self.fail(format!("xray.exe не найден: {}", exe.display()));
         }
         if !prevalidated {
-            let (valid, output) = self.validate(&exe, config);
+            let (valid, output) = self.validate(&exe, &config);
             if !valid {
                 let detail = if output.is_empty() {
                     "неизвестная ошибка проверки"
@@ -233,11 +237,11 @@ impl XrayManager {
             return self.fail("Не удалось остановить предыдущий процесс Xray");
         }
 
-        let ports = required_ports(config);
+        let ports = required_ports(&config);
         if let Err(error) = self.check_ports(&ports, &exe) {
             return self.fail(error);
         }
-        if let Err(error) = self.save_config(config) {
+        if let Err(error) = self.save_config(&config) {
             return self.fail(format!("Не удалось записать конфигурацию Xray: {error}"));
         }
 

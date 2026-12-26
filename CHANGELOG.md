@@ -4,6 +4,8 @@
 * feat(linux): native Rust client with local SOCKS/HTTP proxy, sing-box TUN mode, GNOME/KDE system proxy, XDG data paths and autostart, root/CAP_NET_ADMIN elevation, TUN firewall exceptions and `linux-amd64` core updates
 * feat(linux): AppImage and `.deb` packaging from the Rust binary
 * feat(linux): add a connection balancer built from selected Xray-compatible servers (least ping, round robin, random)
+* feat(balancer): route every selected protocol through sing-box local backends, so Hysteria2, TUIC, WireGuard/AWG and OpenVPN can join an Xray-balanced group
+* fix(xray): flatten legacy vnext/servers outbound settings before validate/start, so updated Xray 26.12+ cores accept existing profiles and the balancer sidecar
 * feat(linux): use KSNI for the tray icon and menu; close-to-tray works with the right-click Exit item
 * fix(linux): load system fonts for CJK, Persian/Arabic and symbol glyphs; associate the window with its desktop icon
 * fix(linux): enable native clipboard events and Wayland data-control so links can be pasted

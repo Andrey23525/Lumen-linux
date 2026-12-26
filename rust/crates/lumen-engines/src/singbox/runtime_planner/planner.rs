@@ -11,6 +11,9 @@ use super::bootstrap::{
     ensure_awg3_windows_bind_workarounds, ensure_endpoint_server_bootstrap_contract,
     ensure_hybrid_protect_route, ensure_proxy_server_bootstrap_contract, strip_legacy_awg15_fields,
 };
+use super::balancer::{
+    inject_balancer_backends, inject_balancer_rules, patch_sidecar_balancer_outbounds,
+};
 use super::chain::{
     apply_singbox_proxy_chain, ensure_full_config_proxy_alias, ensure_singbox_hot_switch_selector,
     find_singbox_dial_by_tag, ChainApplication,
@@ -29,6 +32,7 @@ use super::{
     APP_SINGBOX_HYBRID_PROTECT_INBOUND_TAG, SS_PROTECT_METHOD,
 };
 use crate::singbox::document::ParsedSingboxDocument;
+use lumen_domain::config::balancer::{is_balancer_node, stored_balancer_members};
 use lumen_domain::config::proxy_chain::{CHAIN_MAIN_TAG, ProxyChain};
 use lumen_domain::config::runtime_security::{
     clamp_singbox_local_inbounds, generate_local_proxy_credentials, strip_singbox_proxy_inbounds,
@@ -360,12 +364,19 @@ pub fn plan_singbox_runtime(
     let Some(node) = node else {
         bail!("В конфиге есть outbound tag `proxy`. Выберите сервер для запуска sing-box.");
     };
-    if core_preference == "singbox" && is_xray_exclusive_node(Some(node)) {
+    let has_balancer = is_balancer_node(node);
+    let balancer_members = if has_balancer {
+        stored_balancer_members(&node.outbound)
+    } else {
+        Vec::new()
+    };
+    if core_preference == "singbox" && is_xray_exclusive_node(Some(node)) && !has_balancer {
         // sing-box extended only: no Xray sidecar.
         bail!("{}", xray_only_message(Some(node)));
     }
 
-    let force_sidecar = node_should_use_xray_sidecar(Some(node), &core_preference);
+    let force_sidecar =
+        has_balancer || node_should_use_xray_sidecar(Some(node), &core_preference);
     let native_proxy = if force_sidecar {
         None
     } else {
@@ -379,7 +390,17 @@ pub fn plan_singbox_runtime(
     };
 
     let Some(mut native_proxy) = native_proxy else {
-        let sidecar = plan_hybrid_runtime(
+        let balancer_backends = if has_balancer {
+            inject_balancer_backends(
+                &mut runtime_config,
+                &balancer_members,
+                multiplex_enabled,
+                multiplex_concurrency,
+            )?
+        } else {
+            Vec::new()
+        };
+        let mut sidecar = plan_hybrid_runtime(
             &mut runtime_config,
             proxy_index,
             node,
@@ -395,11 +416,15 @@ pub fn plan_singbox_runtime(
             &preferred_protect_password,
             proxy_chain.as_deref_mut(),
         )?;
+        if has_balancer {
+            patch_sidecar_balancer_outbounds(&mut sidecar.config, &balancer_backends);
+        }
         apply_gui_routing(&mut runtime_config, routing.as_ref())?;
         ensure_all_server_bootstrap_contracts(&mut runtime_config);
         ensure_singbox_discord_proxy_contract(&mut runtime_config, discord_proxy_enabled)?;
         clamp_singbox_local_inbounds(&mut runtime_config);
         validate_runtime_dns_contract(&runtime_config)?;
+        inject_balancer_rules(&mut runtime_config, &balancer_backends);
         return Ok(SingboxRuntimePlan {
             outcome: "hybrid_xray_sidecar".to_string(),
             source_path: document.source_path.clone(),

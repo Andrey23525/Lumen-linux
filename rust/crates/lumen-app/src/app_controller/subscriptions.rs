@@ -3,14 +3,16 @@
 
 use std::collections::HashSet;
 
-use lumen_domain::config::balancer::build_xray_balancer_config;
+use lumen_domain::config::balancer::{
+    BALANCER_MEMBERS_KEY, BalancerMember, build_xray_balancer_profile,
+};
 use lumen_domain::link_parser::py_str_or;
 use lumen_domain::models::Node;
 use serde_json::{Value, json};
 
 use crate::app_controller::{AppController, AppEvent, DelayedAction};
 use crate::node_service::{ImportOptions, MoveNode, NodeEvent, NodePatch, NodeService, all_groups};
-use crate::node_runtime_service::{is_native_singbox_only_node, prepare_node_for_runtime};
+use crate::node_runtime_service::prepare_node_for_runtime;
 use crate::subscription_dispatcher::{
     SubscriptionDispatchContext, SubscriptionDispatchEvent, SubscriptionEvent, SubscriptionRequest,
 };
@@ -145,8 +147,9 @@ impl AppController {
         self.node_edit(|service| service.add_manual(node).unwrap_or_default())
     }
 
-    /// Create a synthetic AUTO node whose Xray profile balances connections
-    /// across the selected servers (v2rayN-style multi-server load balancing).
+    /// Create a synthetic AUTO node that balances connections across the
+    /// selected servers. Xray-native servers stay in the Xray balancer;
+    /// sing-box-only protocols are exposed through local sing-box backends.
     pub fn create_balancer_node(
         &mut self,
         node_ids: &[String],
@@ -176,22 +179,34 @@ impl AppController {
                     node.name
                 ));
             }
-            if is_native_singbox_only_node(Some(node)) {
-                return Err(format!(
-                    "Сервер «{}» не поддерживается ядром Xray. Балансировщик работает только с Xray-совместимыми серверами.",
-                    node.name
-                ));
-            }
             let mut member = node.clone();
             if let Some(problem) = prepare_node_for_runtime(Some(&mut member), |_| {}) {
                 return Err(problem);
             }
+            // Every member is dialled by the sing-box frontend, including
+            // Xray-native protocols, so one balancer can mix all protocols
+            // and does not depend on Xray's protocol config format.
+            if let Err(error) = lumen_engines::singbox::config_builder::build_singbox_outbound(
+                &member, "proxy", false, 8,
+            ) {
+                return Err(format!(
+                    "Сервер «{}» не может работать через sing-box: {error}",
+                    member.name
+                ));
+            }
             if group.is_empty() {
                 group = member.group.clone();
             }
-            members.push((member.name.clone(), member.outbound.clone()));
+            members.push(BalancerMember {
+                node: member,
+                via_singbox: true,
+            });
         }
-        let config = build_xray_balancer_config(&members, strategy)?;
+        let member_names: Vec<String> = members
+            .iter()
+            .map(|member| member.node.name.clone())
+            .collect();
+        let (config, metadata) = build_xray_balancer_profile(&members, strategy)?;
         let name = name.trim();
         let mut node = Node::new();
         node.name = if name.is_empty() {
@@ -204,13 +219,10 @@ impl AppController {
         node.outbound = json!({
             "protocol": "xray_config",
             "xray_config": config,
+            (BALANCER_MEMBERS_KEY): metadata,
         });
         node.tags = vec!["balancer".into()];
-        node.description = members
-            .iter()
-            .map(|(member, _)| member.as_str())
-            .collect::<Vec<_>>()
-            .join(", ");
+        node.description = member_names.join(", ");
         let id = self.add_manual_node(node);
         if id.is_empty() {
             Err("Не удалось добавить балансировщик.".into())

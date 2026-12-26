@@ -544,7 +544,7 @@ fn auto_connect_in_tun_mode_requests_admin_instead_of_proxy_fallback() {
 }
 
 #[test]
-fn created_balancer_is_an_xray_auto_node_with_a_native_balancer() {
+fn created_balancer_supports_xray_and_singbox_protocols() {
     let _guard = crate::test_support::CONSENT_LOCK
         .lock()
         .unwrap_or_else(|e| e.into_inner());
@@ -570,10 +570,20 @@ fn created_balancer_is_an_xray_auto_node_with_a_native_balancer() {
     hy2.name = "C".into();
     controller.state.nodes = vec![first, second, hy2];
 
-    let error = controller
+    let mixed_id = controller
         .create_balancer_node(&["a".into(), "c".into()], "leastPing", "Mixed")
-        .unwrap_err();
-    assert!(error.contains("Xray"), "{error}");
+        .unwrap();
+    let mixed = controller
+        .state
+        .nodes
+        .iter()
+        .find(|node| node.id == mixed_id)
+        .unwrap();
+    assert_eq!(mixed.outbound["xray_config"]["outbounds"][0]["protocol"], "socks");
+    assert_eq!(mixed.outbound["xray_config"]["outbounds"][1]["protocol"], "socks");
+    assert_eq!(mixed.outbound["balancer_members"][0]["via"], "singbox");
+    assert_eq!(mixed.outbound["balancer_members"][1]["via"], "singbox");
+    assert_eq!(mixed.outbound["balancer_members"][1]["node"]["scheme"], "hysteria2");
 
     let id = controller
         .create_balancer_node(&["a".into(), "b".into()], "roundRobin", "Pool")
@@ -594,6 +604,7 @@ fn created_balancer_is_an_xray_auto_node_with_a_native_balancer() {
         "roundRobin"
     );
     assert_eq!(config["outbounds"][0]["tag"], "balance-0");
+    assert_eq!(config["outbounds"][0]["protocol"], "socks");
     assert_eq!(config["outbounds"][1]["tag"], "balance-1");
     assert!(config.get("observatory").is_none());
 }

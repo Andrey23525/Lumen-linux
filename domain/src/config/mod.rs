@@ -9,6 +9,7 @@ pub mod multiplex;
 pub mod proxy_chain;
 pub mod runtime_security;
 pub mod xray_builder;
+pub mod xray_flat;
 pub mod xray_fragments;
 pub mod xray_inbounds;
 
@@ -18,5 +19,6 @@ pub use multiplex::*;
 pub use proxy_chain::*;
 pub use runtime_security::*;
 pub use xray_builder::*;
+pub use xray_flat::*;
 pub use xray_fragments::*;
 pub use xray_inbounds::*;

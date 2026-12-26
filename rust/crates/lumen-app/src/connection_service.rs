@@ -131,7 +131,7 @@ fn connect_inner(controller: &mut impl ConnectionController, allow_during_reconn
     let preference = core_preference_of(Some(&settings));
     let tun = settings.tun_mode;
     let core = connection_core(node.as_ref(), preference, tun);
-    log_core_choice(controller, node.as_ref(), preference, core, tun);
+    log_core_choice(controller, node.as_ref(), preference, core);
     if tun {
         let label = match &node {
             Some(node) => node.name.clone(),
@@ -293,7 +293,6 @@ fn log_core_choice(
     node: Option<&Node>,
     preference: &str,
     core: &str,
-    tun: bool,
 ) {
     let Some(node) = node else {
         return;
@@ -304,7 +303,7 @@ fn log_core_choice(
         .unwrap_or("?");
     let engine = if core == "xray" {
         "Xray"
-    } else if (preference == "singbox" || tun) && node_uses_xray_sidecar(Some(node), preference) {
+    } else if node_uses_xray_sidecar(Some(node), preference) {
         "sing-box extended + Xray sidecar"
     } else {
         "sing-box extended"

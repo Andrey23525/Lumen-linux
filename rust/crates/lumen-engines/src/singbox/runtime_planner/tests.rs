@@ -738,6 +738,102 @@ fn vless_raw_with_finalmask_keeps_xray_sidecar() {
 }
 
 #[test]
+fn balancer_members_with_singbox_protocols_get_local_backends() {
+    let _guard = TEST_GLOBAL_LOCK.lock();
+    let mut vless = test_node();
+    vless.name = "A".into();
+    let mut hy2 = lumen_domain::link_parser::parse_single(
+        "hysteria2://secret@example.test:443?sni=example.test#H",
+    )
+    .unwrap();
+    hy2.name = "H".into();
+    let (config, metadata) = lumen_domain::config::balancer::build_xray_balancer_profile(
+        &[
+            lumen_domain::config::balancer::BalancerMember {
+                node: vless,
+                via_singbox: true,
+            },
+            lumen_domain::config::balancer::BalancerMember {
+                node: hy2,
+                via_singbox: true,
+            },
+        ],
+        "leastPing",
+    )
+    .unwrap();
+    let balance = Node {
+        name: "Pool".into(),
+        scheme: "auto".into(),
+        outbound: json!({
+            "protocol": "xray_config",
+            "xray_config": config,
+            "balancer_members": metadata,
+        }),
+        ..Node::default()
+    };
+    let document =
+        parse_singbox_document(Path::new("test.json"), &base_config().to_string()).unwrap();
+    let plan = plan_singbox_runtime(
+        &document,
+        Some(&balance),
+        PlanRuntimeOptions {
+            routing: Some(routing_global("proxy")),
+            core_preference: "singbox".into(),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+
+    assert!(plan.is_hybrid());
+    let inbound = plan.singbox_config["inbounds"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|inbound| inbound["tag"] == json!("balance-in-1"))
+        .unwrap();
+    let port = inbound["listen_port"].as_i64().unwrap();
+    assert!(port >= 30000, "{port}");
+    let front = plan.singbox_config["outbounds"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|outbound| outbound["tag"] == json!("balance-backend-1"))
+        .unwrap();
+    assert_eq!(front["type"], json!("hysteria2"));
+    assert!(
+        plan.singbox_config["route"]["rules"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|rule| rule["inbound"] == json!(["balance-in-1"])
+                && rule["outbound"] == json!("balance-backend-1"))
+    );
+    let sidecar = plan.xray_sidecar.as_ref().unwrap();
+    let sidecar_member = sidecar.config["outbounds"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|outbound| outbound["tag"] == json!("balance-1"))
+        .unwrap();
+    assert_eq!(sidecar_member["protocol"], json!("socks"));
+    assert_eq!(sidecar_member["settings"]["port"], json!(port));
+    let xray_member = sidecar.config["outbounds"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|outbound| outbound["tag"] == json!("balance-0"))
+        .unwrap();
+    assert_eq!(xray_member["protocol"], json!("socks"));
+    assert_eq!(xray_member["settings"]["port"], json!(plan.singbox_config["inbounds"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|inbound| inbound["tag"] == json!("balance-in-0"))
+        .unwrap()["listen_port"]));
+    reset_test_env();
+}
+
+#[test]
 fn system_dns_mode_uses_physical_adapter_dns_without_local_recursion() {
     let _guard = TEST_GLOBAL_LOCK.lock();
     let document = parse_singbox_document(Path::new("test.json"), &base_config().to_string()).unwrap();
