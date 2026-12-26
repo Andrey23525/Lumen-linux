@@ -5,6 +5,7 @@ use std::path::Path;
 
 use anyhow::Result;
 use serde_json::json;
+#[cfg(windows)]
 use sha2::{Digest, Sha256};
 use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
@@ -63,14 +64,15 @@ fn zip_bytes(files: &[(&str, &[u8])]) -> Result<Vec<u8>> {
 }
 
 #[test]
-fn installs_only_xray_and_wintun_and_backs_up_the_previous_executable() -> Result<()> {
+fn installs_only_xray_and_backs_up_the_previous_executable() -> Result<()> {
+    let executable = if cfg!(windows) { "xray.exe" } else { "xray" };
     let payload = zip_bytes(&[
-        ("nested/xray.exe", b"new xray"),
+        (if cfg!(windows) { "nested/xray.exe" } else { "nested/xray" }, b"new xray".as_slice()),
         ("nested/wintun.dll", b"new wintun"),
         ("geoip.dat", b"upstream geodata"),
     ])?;
     let dir = tempfile::tempdir()?;
-    let target = dir.path().join("custom.exe");
+    let target = dir.path().join(if cfg!(windows) { "custom.exe" } else { "custom" });
     let dll = dir.path().join("wintun.dll");
     let geoip = dir.path().join("geoip.dat");
     fs::write(&target, b"old xray")?;
@@ -80,12 +82,23 @@ fn installs_only_xray_and_wintun_and_backs_up_the_previous_executable() -> Resul
     archive.install(&target)?;
 
     assert_eq!(fs::read(&target)?, b"new xray");
-    assert_eq!(fs::read(target.with_extension("exe.bak"))?, b"old xray");
-    assert_eq!(fs::read(dll)?, b"new wintun");
+    let backup = if cfg!(windows) {
+        target.with_file_name(format!("{}.bak", target.file_name().unwrap().to_string_lossy()))
+    } else {
+        target.with_extension("bak")
+    };
+    assert_eq!(fs::read(backup)?, b"old xray");
+    if cfg!(windows) {
+        assert_eq!(fs::read(dll)?, b"new wintun");
+    } else {
+        assert_eq!(fs::read(dll)?, b"old wintun");
+    }
     assert_eq!(fs::read(geoip)?, b"lumen geodata");
+    let _ = executable;
     Ok(())
 }
 
+#[cfg(windows)]
 #[test]
 fn rolls_back_xray_if_the_wintun_replacement_fails() -> Result<()> {
     let payload = zip_bytes(&[("xray.exe", b"new xray"), ("wintun.dll", b"new wintun")])?;
@@ -140,10 +153,10 @@ async fn serve_release(zip: Vec<u8>, digest: String) -> Result<(String, JoinHand
     let proxy = format!("http://{}", listener.local_addr()?);
     let metadata = json!([{"tag_name":"v26.7.11", "assets": [
         {"name": ARCHIVE_NAME, "browser_download_url":"http://updates.test/archive"},
-        {"name": "Xray-windows-64.zip.dgst", "browser_download_url":"http://updates.test/digest"}
+        {"name": format!("{ARCHIVE_NAME}.dgst"), "browser_download_url":"http://updates.test/digest"}
     ]}])
     .to_string();
-    let digest = format!("SHA2-256(Xray-windows-64.zip)= {digest}");
+    let digest = format!("SHA2-256({ARCHIVE_NAME})= {digest}");
     let task = tokio::spawn(async move {
         loop {
             let (mut stream, _) = listener.accept().await?;

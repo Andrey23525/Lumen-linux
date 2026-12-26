@@ -38,8 +38,10 @@ impl ExtractedArchive {
         let directory = Builder::new().prefix("xray_core_extract_").tempdir()?;
         let mut archive = ZipArchive::new(reader)?;
         safe_extract_zip(&mut archive, directory.path())?;
-        let xray =
-            find_file(directory.path(), "xray.exe")?.context("xray.exe не найден в архиве")?;
+        let executable_name = if cfg!(windows) { "xray.exe" } else { "xray" };
+        let xray = find_file(directory.path(), executable_name)?
+            .with_context(|| format!("{executable_name} не найден в архиве"))?;
+        lumen_platform::ensure_executable(&xray);
         let wintun = find_file(directory.path(), "wintun.dll")?;
         Ok(Self {
             _directory: directory,
@@ -72,11 +74,20 @@ impl ExtractedArchive {
         let mut stage = StagedInstall::new(directory)?;
         let original = stage.add(&self.xray, target.to_path_buf())?;
         // Lumen manages geoip.dat/geosite.dat independently of the core.
+        #[cfg(windows)]
         if let Some(wintun) = &self.wintun {
             stage.add(wintun, directory.join("wintun.dll"))?;
         }
         if let Some(original) = original {
-            stage.add(&original, target.with_extension("exe.bak"))?;
+            let backup = if cfg!(windows) {
+                target.with_file_name(format!(
+                    "{}.bak",
+                    target.file_name().unwrap_or_default().to_string_lossy()
+                ))
+            } else {
+                target.with_extension("bak")
+            };
+            stage.add(&original, backup)?;
         }
         Ok(stage)
     }

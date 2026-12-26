@@ -12,7 +12,10 @@ use serde_json::Value;
 
 use super::{UpdateCancellation, XrayCoreRelease};
 
+#[cfg(windows)]
 pub(super) const ARCHIVE_NAME: &str = "Xray-windows-64.zip";
+#[cfg(not(windows))]
+pub(super) const ARCHIVE_NAME: &str = "Xray-linux-64.zip";
 
 static SEMVER: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"([0-9]+)\.([0-9]+)\.([0-9]+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?")
@@ -288,7 +291,7 @@ pub(super) async fn resolve(
     );
     let mut digest = extract_digest(&str_field(asset, "digest"));
     if digest.is_empty()
-        && let Some(dgst) = find_asset(release, "Xray-windows-64.zip.dgst")
+        && let Some(dgst) = find_asset(release, &format!("{ARCHIVE_NAME}.dgst"))
     {
         let digest_url = str_field(dgst, "browser_download_url");
         ensure!(

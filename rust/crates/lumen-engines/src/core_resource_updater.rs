@@ -10,7 +10,7 @@
 
 use std::collections::BTreeSet;
 use std::fs;
-use std::io::Read;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock};
 use std::time::Duration;
@@ -894,29 +894,62 @@ pub fn install_singbox_rule_sets(archive: &Path, target_dir: Option<&Path>) -> R
 
 // ── sing-box release assets ─────────────────────────────────────────────────
 
-/// `_pick_singbox_asset`: the windows-amd64 extended archive.
+/// `_pick_singbox_asset`: target-native sing-box extended archive.
 fn pick_singbox_asset(release: &Value) -> (String, String) {
     let assets = release.get("assets").and_then(Value::as_array);
-    if let Some(assets) = assets {
-        for asset in assets {
-            let name = asset_name_of(asset);
-            let lower = name.to_lowercase();
-            if lower.ends_with(".zip")
-                && lower.contains("windows-amd64.zip")
-                && !lower.contains("purego")
-            {
-                return (name, asset_url_of(asset));
+    let Some(assets) = assets else {
+        return (String::new(), String::new());
+    };
+    if cfg!(target_os = "linux") {
+        let arch = match std::env::consts::ARCH {
+            "x86_64" => "amd64",
+            "aarch64" => "arm64",
+            other => other,
+        };
+        for suffix in [
+            format!("linux-{arch}.tar.gz"),
+            format!("linux-{arch}-glibc.tar.gz"),
+            format!("linux-{arch}-musl.tar.gz"),
+        ] {
+            for asset in assets {
+                let name = asset_name_of(asset);
+                let lower = name.to_lowercase();
+                if lower.ends_with(&suffix) && !lower.contains("purego") {
+                    return (name, asset_url_of(asset));
+                }
             }
         }
         for asset in assets {
             let name = asset_name_of(asset);
             let lower = name.to_lowercase();
-            if lower.ends_with(".zip")
-                && lower.contains("windows")
-                && (lower.contains("amd64") || lower.contains("x64"))
+            if lower.contains("linux")
+                && lower.ends_with(".tar.gz")
+                && (lower.contains(arch) || lower.contains("x64"))
+                && !lower.contains("purego")
             {
                 return (name, asset_url_of(asset));
             }
+        }
+        return (String::new(), String::new());
+    }
+    for asset in assets {
+        let name = asset_name_of(asset);
+        let lower = name.to_lowercase();
+        if lower.ends_with(".zip")
+            && lower.contains("windows-amd64.zip")
+            && !lower.contains("purego")
+        {
+            return (name, asset_url_of(asset));
+        }
+    }
+    for asset in assets {
+        let name = asset_name_of(asset);
+        let lower = name.to_lowercase();
+        if lower.ends_with(".zip")
+            && lower.contains("windows")
+            && (lower.contains("amd64") || lower.contains("x64"))
+        {
+            return (name, asset_url_of(asset));
         }
     }
     (String::new(), String::new())
@@ -927,6 +960,9 @@ fn pick_singbox_asset(release: &Value) -> (String, String) {
 /// sing-box.exe; the Naive outbound loads Cronet dynamically and the companion
 /// DLL is shipped in the purego archive of the same extended release.
 fn pick_singbox_cronet_asset(release: &Value) -> (String, String) {
+    if cfg!(target_os = "linux") {
+        return (String::new(), String::new());
+    }
     if let Some(assets) = release.get("assets").and_then(Value::as_array) {
         for asset in assets {
             let name = asset_name_of(asset);
@@ -948,6 +984,110 @@ fn ensure_zip_file(path: &Path, label: &str) -> Result<()> {
         bail!("{label}: скачанный файл не является zip-архивом ({size} байт)");
     }
     Ok(())
+}
+
+fn ensure_archive_file(path: &Path, label: &str) -> Result<()> {
+    let is_zip = fs::File::open(path)
+        .map(|file| zip::ZipArchive::new(file).is_ok())
+        .unwrap_or(false);
+    let is_tar = fs::File::open(path)
+        .map(|file| tar::Archive::new(flate2::read::GzDecoder::new(file)).entries().is_ok())
+        .unwrap_or(false);
+    if !is_zip && !is_tar {
+        let size = fs::metadata(path).map(|meta| meta.len()).unwrap_or(0);
+        bail!("{label}: скачанный файл не является архивом ({size} байт)");
+    }
+    Ok(())
+}
+
+fn tar_member_path(name: &std::path::Path) -> Option<PathBuf> {
+    if name.is_absolute() {
+        return None;
+    }
+    let mut path = PathBuf::new();
+    for component in name.components() {
+        match component {
+            std::path::Component::Normal(part) => path.push(part),
+            std::path::Component::CurDir => {}
+            _ => return None,
+        }
+    }
+    (!path.as_os_str().is_empty()).then_some(path)
+}
+
+fn safe_extract_tar_gz(archive: &Path, target: &Path) -> Result<()> {
+    fs::create_dir_all(target)?;
+    let root = target.canonicalize()?;
+
+    // Preflight every member before writing anything.
+    {
+        let file = fs::File::open(archive)?;
+        let mut package = tar::Archive::new(flate2::read::GzDecoder::new(file));
+        for entry in package.entries()? {
+            let entry = entry?;
+            let path = entry.path()?;
+            let relative = tar_member_path(&path)
+                .with_context(|| format!("unsafe tar member path: {}", path.display()))?;
+            let kind = entry.header().entry_type();
+            if !kind.is_file() && !kind.is_dir() {
+                bail!("unsafe tar member type: {}", path.display());
+            }
+            let mut destination = root.clone();
+            for part in relative.components() {
+                destination.push(part);
+                match fs::symlink_metadata(&destination) {
+                    Ok(metadata) => {
+                        if metadata.file_type().is_symlink() {
+                            bail!("unsafe tar member path: {}", path.display());
+                        }
+                    }
+                    Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                    Err(error) => return Err(error.into()),
+                }
+            }
+        }
+    }
+
+    let file = fs::File::open(archive)?;
+    let mut package = tar::Archive::new(flate2::read::GzDecoder::new(file));
+    for entry in package.entries()? {
+        let mut entry = entry?;
+        let path = entry.path()?.into_owned();
+        let relative = tar_member_path(&path)
+            .with_context(|| format!("unsafe tar member path: {}", path.display()))?;
+        let destination = root.join(&relative);
+        if entry.header().entry_type().is_dir() {
+            fs::create_dir_all(destination)?;
+        } else {
+            if let Some(parent) = destination.parent() {
+                fs::create_dir_all(parent)?;
+            }
+            let mut output = fs::File::create(destination)?;
+            std::io::copy(&mut entry, &mut output)?;
+        }
+    }
+    Ok(())
+}
+
+fn extract_singbox_binary(archive: &Path, extract_dir: &Path, executable_name: &str) -> Result<Option<PathBuf>> {
+    fs::create_dir_all(extract_dir)?;
+    if archive
+        .file_name()
+        .map(|name| name.to_string_lossy().to_lowercase().ends_with(".tar.gz"))
+        .unwrap_or(false)
+    {
+        safe_extract_tar_gz(archive, extract_dir)?;
+    } else {
+        let mut zip_file = zip::ZipArchive::new(fs::File::open(archive)?)?;
+        safe_extract_zip(&mut zip_file, extract_dir)?;
+    }
+    let candidate = find_files_recursive(extract_dir, executable_name)
+        .into_iter()
+        .next();
+    if let Some(path) = &candidate {
+        lumen_platform::ensure_executable(path);
+    }
+    Ok(candidate)
 }
 
 fn require_https(url: &str, label: &str) -> Result<()> {
@@ -1231,9 +1371,10 @@ where
         };
         let latest = extract_singbox_version(&tag);
         if url.is_empty() {
-            bail!("не найден windows-amd64 архив sing-box extended");
+            let target = if cfg!(target_os = "linux") { "linux-amd64" } else { "windows-amd64" };
+            bail!("не найден {target} архив sing-box extended");
         }
-        if cronet_url.is_empty() {
+        if !cfg!(target_os = "linux") && cronet_url.is_empty() {
             bail!("не найден windows-amd64-purego архив с libcronet.dll");
         }
         Ok((
@@ -1264,7 +1405,8 @@ where
     let cronet_size = fs::metadata(&cronet_target)
         .map(|meta| meta.len())
         .unwrap_or(0);
-    let cronet_missing = !cronet_target.is_file() || cronet_size < 1024;
+    let cronet_missing =
+        !cfg!(target_os = "linux") && (!cronet_target.is_file() || cronet_size < 1024);
     let same_core_version = !current.is_empty()
         && !latest.is_empty()
         && CORE_VERSION_RE.is_match(&current)
@@ -1324,11 +1466,21 @@ where
         if expected_hash.is_empty() {
             bail!("для архива sing-box отсутствует SHA-256");
         }
-        let cronet_expected_hash =
-            singbox_asset_digest(&release, &cronet_asset_name, proxy_url, cancellation).await?;
-        if cronet_expected_hash.is_empty() {
-            bail!("для архива libcronet отсутствует SHA-256");
-        }
+        let cronet_expected_hash = if cfg!(target_os = "linux") {
+            String::new()
+        } else {
+            let hash = singbox_asset_digest(
+                &release,
+                &cronet_asset_name,
+                proxy_url,
+                cancellation,
+            )
+            .await?;
+            if hash.is_empty() {
+                bail!("для архива libcronet отсутствует SHA-256");
+            }
+            hash
+        };
         Ok((expected_hash, cronet_expected_hash))
     }
     .await
@@ -1354,7 +1506,14 @@ where
             Err(error) => return SingboxInstallOutcome::Generic(error.into()),
         };
         let temp_dir = temp.path().to_path_buf();
-        let archive = temp_dir.join(safe_asset_name(&asset_name, "sing-box-windows-amd64.zip"));
+        let archive = temp_dir.join(safe_asset_name(
+            &asset_name,
+            if cfg!(target_os = "linux") {
+                "sing-box-linux-amd64.tar.gz"
+            } else {
+                "sing-box-windows-amd64.zip"
+            },
+        ));
         if !repair_cronet_only {
             let sink = |done: u64, total: u64| {
                 if let Some(callback) = on_progress.as_deref_mut() {
@@ -1369,7 +1528,7 @@ where
                     SingboxInstallOutcome::Generic(error)
                 };
             }
-            if let Err(error) = ensure_zip_file(&archive, "sing-box") {
+            if let Err(error) = ensure_archive_file(&archive, "sing-box") {
                 return SingboxInstallOutcome::Generic(error);
             }
             let actual = match sha256_file(&archive, cancellation) {
@@ -1389,6 +1548,7 @@ where
             &cronet_asset_name,
             "sing-box-windows-amd64-purego.zip",
         ));
+        if !cfg!(target_os = "linux") {
         let sink = |done: u64, total: u64| {
             // Python passes on_progress only when repairing cronet only.
             if repair_cronet_only && let Some(callback) = on_progress.as_deref_mut() {
@@ -1417,6 +1577,7 @@ where
                 "контрольная сумма архива libcronet не совпадает"
             ));
         }
+        }
         let extract_dir = temp_dir.join("extract");
         let cronet_extract_dir = temp_dir.join("cronet");
         let prepare = (|| -> Result<Option<PathBuf>> {
@@ -1424,13 +1585,10 @@ where
             fs::create_dir_all(&cronet_extract_dir)?;
             let mut new_exe: Option<PathBuf> = None;
             if !repair_cronet_only {
-                let mut zip_file = zip::ZipArchive::new(fs::File::open(&archive)?)?;
-                safe_extract_zip(&mut zip_file, &extract_dir)?;
-                new_exe = find_files_recursive(&extract_dir, "sing-box.exe")
-                    .into_iter()
-                    .next();
+                let executable_name = if cfg!(windows) { "sing-box.exe" } else { "sing-box" };
+                new_exe = extract_singbox_binary(&archive, &extract_dir, executable_name)?;
                 let Some(new_exe_path) = new_exe.clone() else {
-                    bail!("sing-box.exe не найден в архиве");
+                    bail!("{executable_name} не найден в архиве");
                 };
                 let candidate_version = extract_singbox_version(
                     &get_singbox_version(&new_exe_path.to_string_lossy()).unwrap_or_default(),
@@ -1446,6 +1604,7 @@ where
                     bail!("архив содержит sing-box {candidate_version}, ожидалась версия {latest}");
                 }
             }
+            if !cfg!(target_os = "linux") {
             let mut cronet_zip = zip::ZipArchive::new(fs::File::open(&cronet_archive)?)?;
             safe_extract_zip(&mut cronet_zip, &cronet_extract_dir)?;
             let new_cronet = find_files_recursive(&cronet_extract_dir, "libcronet.dll")
@@ -1462,6 +1621,7 @@ where
             if new_cronet.is_none() || !cronet_ok {
                 bail!("libcronet.dll не найден или поврежден в архиве");
             }
+            }
             fs::create_dir_all(exe.parent().unwrap_or_else(|| Path::new(".")))?;
             Ok(new_exe)
         })();
@@ -1469,9 +1629,13 @@ where
             Ok(new_exe) => new_exe,
             Err(error) => return SingboxInstallOutcome::Generic(error),
         };
-        let new_cronet = find_files_recursive(&cronet_extract_dir, "libcronet.dll")
-            .into_iter()
-            .next();
+        let new_cronet = if cfg!(target_os = "linux") {
+            None
+        } else {
+            find_files_recursive(&cronet_extract_dir, "libcronet.dll")
+                .into_iter()
+                .next()
+        };
 
         // Stop the services that hold the core before replacing it.
         if let Some(start) = install_start.take() {
@@ -1506,11 +1670,13 @@ where
                     bail!("установлен sing-box {refreshed}, ожидалась версия {latest}");
                 }
                 *holder.lock() = Some(refreshed);
-                let cronet_size = fs::metadata(&cronet_target)
-                    .map(|meta| meta.len())
-                    .unwrap_or(0);
-                if !cronet_target.is_file() || cronet_size < 1024 {
-                    bail!("libcronet.dll не установлен");
+                if !cfg!(target_os = "linux") {
+                    let cronet_size = fs::metadata(&cronet_target)
+                        .map(|meta| meta.len())
+                        .unwrap_or(0);
+                    if !cronet_target.is_file() || cronet_size < 1024 {
+                        bail!("libcronet.dll не установлен");
+                    }
                 }
                 Ok(())
             }
@@ -2288,21 +2454,60 @@ mod tests {
     }
 
     #[test]
-    fn picks_windows_amd64_and_purego_assets() {
+    fn extracts_tar_gz_core_binary() -> Result<()> {
+        use flate2::Compression;
+        use flate2::write::GzEncoder;
+
+        let dir = tempfile::tempdir()?;
+        let archive = dir.path().join("sing-box-linux-amd64.tar.gz");
+        let encoder = GzEncoder::new(fs::File::create(&archive)?, Compression::default());
+        let mut builder = tar::Builder::new(encoder);
+        let payload = b"#!/bin/sh\necho sing-box\n";
+        let mut header = tar::Header::new_gnu();
+        header.set_size(payload.len() as u64);
+        header.set_mode(0o755);
+        header.set_cksum();
+        builder.append_data(&mut header, "sing-box-1.12.6/sing-box", &payload[..])?;
+        builder.into_inner()?.finish()?;
+
+        let extract = dir.path().join("extract");
+        let exe = extract_singbox_binary(&archive, &extract, "sing-box")?
+            .expect("tar archive should contain the core binary");
+        assert_eq!(fs::read(&exe)?, payload);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_ne!(fs::metadata(&exe)?.permissions().mode() & 0o111, 0);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn picks_target_core_asset_and_companion() {
         let release = json!({
             "tag_name": "v1.12.6-extended-1.3.0",
             "assets": [
-                {"name": "sing-box-1.12.6-linux-amd64.zip", "browser_download_url": "https://example/linux.zip"},
+                {"name": "sing-box-1.12.6-linux-amd64.tar.gz", "browser_download_url": "https://example/linux.tar.gz"},
                 {"name": "sing-box-1.12.6-windows-amd64-purego.zip", "browser_download_url": "https://example/purego.zip"},
                 {"name": "sing-box-1.12.6-windows-amd64.zip", "browser_download_url": "https://example/win.zip"},
             ]
         });
         let (name, url) = pick_singbox_asset(&release);
-        assert_eq!(name, "sing-box-1.12.6-windows-amd64.zip");
-        assert_eq!(url, "https://example/win.zip");
+        if cfg!(windows) {
+            assert_eq!(name, "sing-box-1.12.6-windows-amd64.zip");
+            assert_eq!(url, "https://example/win.zip");
+        } else {
+            assert_eq!(name, "sing-box-1.12.6-linux-amd64.tar.gz");
+            assert_eq!(url, "https://example/linux.tar.gz");
+        }
         let (cronet_name, cronet_url) = pick_singbox_cronet_asset(&release);
-        assert_eq!(cronet_name, "sing-box-1.12.6-windows-amd64-purego.zip");
-        assert_eq!(cronet_url, "https://example/purego.zip");
+        if cfg!(windows) {
+            assert_eq!(cronet_name, "sing-box-1.12.6-windows-amd64-purego.zip");
+            assert_eq!(cronet_url, "https://example/purego.zip");
+        } else {
+            assert_eq!(cronet_name, "");
+            assert_eq!(cronet_url, "");
+        }
         let empty = json!({"assets": []});
         assert_eq!(pick_singbox_asset(&empty), (String::new(), String::new()));
         assert_eq!(
