@@ -24,6 +24,11 @@ use lumen_engines::singbox::runtime_planner::{
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
+#[cfg(windows)]
+const FIXTURE: &str = include_str!("fixtures/config_parity.json");
+#[cfg(not(windows))]
+const FIXTURE: &str = include_str!("fixtures/config_parity_linux.json");
+
 fn template_path() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../windows/data/templates/sing-box/default.json")
 }
@@ -200,8 +205,7 @@ fn json_path_prefix(path: &Path) -> String {
 
 #[test]
 fn rust_runtime_configs_match_python_on_the_whole_corpus() -> anyhow::Result<()> {
-    let corpus: Value =
-        serde_json::from_str(include_str!("fixtures/config_parity.json")).expect("fixture");
+    let corpus: Value = serde_json::from_str(FIXTURE).expect("fixture");
     let endpoint_dns: HashMap<String, Vec<IpAddr>> =
         serde_json::from_value(corpus["endpoint_dns"].clone())?;
     set_test_getaddrinfo(Some(Arc::new(move |host| {

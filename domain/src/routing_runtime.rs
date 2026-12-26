@@ -1557,6 +1557,32 @@ fn local_rule_set_payload(source: &RuleSetSource, tag: &str, base: &Path) -> Val
     json!({"version": 3, "rules": rules})
 }
 
+fn is_singbox_noisy_local_reject(rule: &Value) -> bool {
+    let Some(obj) = rule.as_object() else {
+        return false;
+    };
+    if obj.get("action") != Some(&json!("reject")) || is_truthy(obj.get("inbound")) {
+        return false;
+    }
+    if obj.get("ip_cidr") == Some(&json!(["224.0.0.0/3", "ff00::/8"])) {
+        return true;
+    }
+    let network = value_str_or_empty(obj.get("network"));
+    let ports: BTreeSet<u64> = obj
+        .get("port")
+        .and_then(Value::as_array)
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(|item| item.as_u64())
+                .collect()
+        })
+        .unwrap_or_default();
+    network == "udp"
+        && !ports.is_empty()
+        && ports.is_subset(&BTreeSet::from([135, 137, 138, 139, 5353, 5355]))
+}
+
 fn singbox_runtime_rule_insert_index(rules: &[Value]) -> usize {
     let mut index = 0;
     while index < rules.len() {
@@ -1570,6 +1596,10 @@ fn singbox_runtime_rule_insert_index(rules: &[Value]) -> usize {
             continue;
         }
         if is_truthy(rule.get("inbound")) {
+            index += 1;
+            continue;
+        }
+        if is_singbox_noisy_local_reject(rule) {
             index += 1;
             continue;
         }

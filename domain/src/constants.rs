@@ -204,10 +204,13 @@ pub fn xray_path_default() -> PathBuf {
     if candidate.exists() {
         return candidate;
     }
-    resource_root()
-        .parent()
-        .map(|p| p.join("core").join(&name))
-        .unwrap_or(candidate)
+    if let Some(parent) = resource_root().parent() {
+        let core = parent.join("core");
+        if core.is_dir() {
+            return core.join(name);
+        }
+    }
+    candidate
 }
 
 pub fn singbox_path_default() -> PathBuf {
@@ -219,10 +222,13 @@ pub fn singbox_path_default() -> PathBuf {
     if candidate.exists() {
         return candidate;
     }
-    resource_root()
-        .parent()
-        .map(|p| p.join("core").join("sing-box-extended").join(&name))
-        .unwrap_or(candidate)
+    if let Some(parent) = resource_root().parent() {
+        let core = parent.join("core");
+        if core.is_dir() {
+            return core.join("sing-box-extended").join(name);
+        }
+    }
+    candidate
 }
 
 pub fn assets_dir() -> PathBuf {

@@ -303,41 +303,29 @@ fn env_path(name: &str) -> Option<PathBuf> {
 }
 
 fn user_bases() -> Vec<PathBuf> {
-    #[cfg(windows)]
-    {
-        let mut bases = Vec::new();
-        for name in ["LOCALAPPDATA", "APPDATA"] {
-            if let Some(base) = env_path(name) {
-                if !bases.contains(&base) {
-                    bases.push(base);
-                }
+    let mut bases = Vec::new();
+    for name in ["LOCALAPPDATA", "APPDATA"] {
+        if let Some(base) = env_path(name) {
+            if !bases.contains(&base) {
+                bases.push(base);
             }
         }
-        return bases;
     }
-    #[cfg(not(windows))]
-    {
-        vec![env_path("XDG_DATA_HOME")
-            .unwrap_or_else(|| home_dir().join(".local").join("share"))]
+    if bases.is_empty() && cfg!(not(windows)) {
+        bases.push(
+            env_path("XDG_DATA_HOME")
+                .unwrap_or_else(|| home_dir().join(".local").join("share")),
+        );
     }
+    bases
 }
 
 pub fn user_data_dir(app_name: &str) -> PathBuf {
-    #[cfg(windows)]
-    {
-        return user_bases()
-            .first()
-            .map(|base| base.join(app_name))
-            .unwrap_or_else(|| home_dir().join(format!(".{app_name}")))
-            .join("data");
-    }
-    #[cfg(not(windows))]
-    {
-        // XDG Base Directory Specification, matching the Python Linux client.
-        let base = env_path("XDG_DATA_HOME")
-            .unwrap_or_else(|| home_dir().join(".local").join("share"));
-        base.join(app_name).join("data")
-    }
+    user_bases()
+        .first()
+        .map(|base| base.join(app_name))
+        .unwrap_or_else(|| home_dir().join(format!(".{app_name}")))
+        .join("data")
 }
 
 fn home_dir() -> PathBuf {

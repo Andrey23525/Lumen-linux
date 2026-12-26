@@ -435,6 +435,7 @@ pub fn plan_singbox_runtime(
         multiplex_enabled,
         multiplex_concurrency,
     );
+    apply_gui_routing(&mut runtime_config, routing.as_ref())?;
     let mut clash_api_selector = String::new();
     let mut clash_api_node_signatures: Vec<(String, String)> = Vec::new();
     if enable_hot_switch {
@@ -450,7 +451,6 @@ pub fn plan_singbox_runtime(
         clash_api_node_signatures = signatures;
     }
     let hot_switch_applied = !clash_api_selector.is_empty();
-    apply_gui_routing(&mut runtime_config, routing.as_ref())?;
     ensure_all_server_bootstrap_contracts(&mut runtime_config);
     // Location of the native proxy dial after the chain/hot-switch mutations.
     // When the hot-switch selector replaced the `proxy` dial, the Python

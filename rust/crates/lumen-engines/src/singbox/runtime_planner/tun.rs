@@ -191,6 +191,7 @@ pub fn configure_singbox_runtime_inbounds(
         local_http_port,
         proxy_auth_username,
         proxy_auth_password,
+        false,
     );
 }
 
@@ -298,6 +299,27 @@ fn is_singbox_discord_proxy_rule(rule: &Value) -> bool {
     }
 }
 
+/// Whether system-proxy mode should force the local inbound through `proxy`.
+/// Split-tunnel presets such as "only blocked" must fall through to the
+/// preset rules and the direct catch-all instead.
+fn singbox_force_proxy_route(routing: Option<&RoutingSettings>) -> bool {
+    let Some(routing) = routing else {
+        return false;
+    };
+    if routing.mode == "global" {
+        return true;
+    }
+    if routing.mode == "direct" {
+        return false;
+    }
+    let default_outbound = routing.tun_default_outbound.trim().to_lowercase();
+    match default_outbound.as_str() {
+        "proxy" => true,
+        "direct" => false,
+        _ => true,
+    }
+}
+
 /// Python `_ensure_singbox_tun_local_proxy_contract`: keep v2rayN-style local
 /// proxy ports alive while TUN is running.
 ///
@@ -311,6 +333,7 @@ pub fn ensure_singbox_tun_local_proxy_contract(
     http_port: i64,
     username: &str,
     password: &str,
+    force_proxy_route: bool,
 ) {
     let safe_port = |value: i64, default: i64| -> i64 {
         if value <= 0 || value > 65535 || value == DEFAULT_DISCORD_SOCKS_PORT as i64 {
@@ -370,7 +393,7 @@ pub fn ensure_singbox_tun_local_proxy_contract(
         inbounds.push(mixed_inbound);
         inbounds.push(http_inbound);
     }
-    {
+    if force_proxy_route {
         let route = ensure_dict(payload, "route");
         let rules = ensure_map_list(route, "rules");
         let index = singbox_local_proxy_rule_insert_index(rules);
@@ -625,6 +648,7 @@ pub fn ensure_singbox_tun_runtime_contract(
         local_http_port,
         proxy_auth_username,
         proxy_auth_password,
+        true,
     );
 }
 
@@ -684,6 +708,7 @@ pub fn ensure_singbox_runtime_contract(
         local_http_port,
         proxy_auth_username,
         proxy_auth_password,
+        singbox_force_proxy_route(routing),
     );
 }
 

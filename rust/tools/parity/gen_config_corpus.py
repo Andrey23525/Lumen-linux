@@ -55,7 +55,8 @@ from xray_fluent.models import AppSettings, Node, RoutingSettings  # noqa: E402
 from xray_fluent.routing_presets import BUILT_IN_ROUTING_PRESET_IDS, build_routing_preset  # noqa: E402
 
 PARSER_FIXTURE = ROOT / "domain" / "tests" / "fixtures" / "parser_parity.json"
-FIXTURE = ROOT / "rust" / "crates" / "lumen-engines" / "tests" / "fixtures" / "config_parity.json"
+FIXTURE_NAME = "config_parity.json" if sys.platform == "win32" else "config_parity_linux.json"
+FIXTURE = ROOT / "rust" / "crates" / "lumen-engines" / "tests" / "fixtures" / FIXTURE_NAME
 TEMPLATE = ROOT / "windows" / "data" / "templates" / "sing-box" / "default.json"
 
 # The planner checks only whether the files exist. It never opens the SRS
