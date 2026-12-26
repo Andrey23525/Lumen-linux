@@ -1,13 +1,11 @@
 ## Unreleased
 
-* feat(linux): add baseline Linux support — run the shared desktop client, connect via the local SOCKS/HTTP proxy, and set the system proxy on GNOME and KDE; native sing-box/Xray core downloads and XDG data paths
-* feat(linux): add TUN (VPN) mode via sing-box with root/CAP_NET_ADMIN detection and a pkexec/sudo relaunch
-* feat(linux): isolate platform code behind `platform_support` and a Linux system-proxy backend while keeping a single shared desktop codebase
-* fix(routing): keep the "only blocked" preset split-tunneling in system-proxy mode — the local inbound no longer forces every page through the proxy (sing-box and Xray)
-* fix(updater): bootstrap missing sing-box/Xray cores and geoip/geosite on a clean start, instead of requiring a manual update
-* fix(linux): make `linux/run.sh` POSIX-compatible and executable, so `sh run.sh` (dash on Debian/Ubuntu) no longer aborts before the window opens
-* fix(linux): closing the window now quits Lumen instead of leaving an invisible tray-only process, and a lock left by a dead or wedged instance is reclaimed on the next launch instead of blocking it
-* fix(linux): restore the desktop system proxy on exit — a reconnecting or re-applying session no longer overwrites the saved original settings with Lumen's own loopback proxy, and a leftover loopback proxy is reset instead of leaving the machine offline
+* feat(desktop): rebuilt the desktop client on a single Rust/egui workspace with shared domain logic in the root `domain/` crate
+* feat(linux): native Rust client with local SOCKS/HTTP proxy, sing-box TUN mode, GNOME/KDE system proxy, XDG data paths and autostart, root/CAP_NET_ADMIN elevation, TUN firewall exceptions and `linux-amd64` core updates
+* feat(linux): AppImage and `.deb` packaging from the Rust binary
+* chore: removed the legacy Python/PyQt/QML desktop client, its tests, launchers and release workflows
+* fix(routing): preserve Linux system-proxy split tunneling and hot-switch direct bootstrap routes in generated configurations
+
 ## Desktop v3.0.0
 
 Lumen for Windows has been rebuilt in Rust. The installer and portable edition both open existing 2.1.4 profiles, including profiles protected by Windows DPAPI or a passphrase. You can keep your servers, subscriptions and settings without importing them again.

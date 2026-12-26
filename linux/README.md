@@ -42,9 +42,6 @@ workspace in `rust/crates`. Platform adapters live behind `cfg` in
   for the TUN interface.
 - Windows-only modules are `cfg(windows)` so Linux builds stay clean.
 
-The legacy Python launcher (`run_qml.py`, `run.sh`) is kept only for the
-reference client until the Python client is removed.
-
 ## Packaging
 
 - **AppImage** (distro-agnostic): [`packaging/build_appimage.sh`](packaging/build_appimage.sh).

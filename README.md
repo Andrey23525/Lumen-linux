@@ -310,7 +310,7 @@ cargo run --release -p lumen-ui --bin Lumen
 ./linux/packaging/build_deb.sh
 ```
 
-The installer and portable archive are written to `rust/dist`. To keep a staged app for local testing, use `python build.py --no-zip --no-installer --stage-dir <empty-directory>`. The Python/QML reference client can still be run with `python run_qml.py` after installing `windows/requirements.txt`.
+The installer and portable archive are written to `rust/dist`. To keep a staged app for local testing, use `python build.py --no-zip --no-installer --stage-dir <empty-directory>`.
 
 **Android** uses Kotlin and Jetpack Compose. Configure JDK 17 and the Android SDK.
 

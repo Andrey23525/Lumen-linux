@@ -1,3 +1,5 @@
+> The legacy Python reference client and parity generators were removed after parity completion. Remaining CI is the Rust workspace.
+
 # Rust port status (handoff for agents)
 
 Read `PORTING.md` first (conventions). This file tracks *what is done* and
@@ -771,7 +773,7 @@ client, core/resource updaters, zapret and discord proxy managers.
   pointer reports now; a combo list scrolls down and back up.
 - Python test audit and differential corpora (2026-11-21): every Python test
   is mapped in `rust/TEST_PARITY.md` (753 matched, 58 ported, 86 existing, 57
-  corpus, 78 n/a, 70 not ported with reasons). `rust/tools/parity` records
+  corpus, 78 n/a, 70 not ported with reasons). the removed `rust/tools/parity` generators recorded
   every input the Python suite feeds the parser, the server editor and pure
   helpers, adds generated configs for every scheme/transport/security/format,
   and the Rust tests replay Python's results: parser 2115 cases, runtime

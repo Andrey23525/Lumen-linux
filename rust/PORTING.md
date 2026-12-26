@@ -1,3 +1,5 @@
+> The legacy Python reference client and the parity generators were removed after the Rust port reached parity. The parity fixtures remain checked in for regression tests.
+
 # Lumen Python → Rust Porting Conventions
 
 All agents porting Python modules into the Rust workspace MUST follow these rules.
@@ -10,7 +12,7 @@ All agents porting Python modules into the Rust workspace MUST follow these rule
 - `rust/crates/lumen-app` — controller/orchestration (headless; tokio).
 - `rust/crates/lumen-ui` — egui frontend.
 
-Python sources live in `windows/xray_fluent/`. Port modules 1:1 by file: `link_parser.py` → `domain/src/link_parser.rs` (or a module folder `link_parser/mod.rs` + submodules for big files).
+The historical Python source layout was `windows/xray_fluent/`; modules were ported 1:1 by file (`link_parser.py` → `domain/src/link_parser.rs`, or a module folder with submodules for large files).
 
 ## Code style
 

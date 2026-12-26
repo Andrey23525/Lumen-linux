@@ -4,17 +4,33 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import shutil
-import sys
 import tempfile
 from urllib.request import Request, urlopen
 
 WINDOWS_DIR = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(WINDOWS_DIR))
-
-from xray_fluent.geodata_resources import CHINA_SINGBOX_RULE_SETS, IRAN_SINGBOX_RULE_SETS
 
 
 METADATA_NAME = "lumen-geodata.json"
+CHINA_SINGBOX_RULE_SETS = {
+    key: f"https://raw.githubusercontent.com/2dust/sing-box-rules/{kind}/{tag}.srs"
+    for key, kind, tag in (
+        ("geosite:cn", "rule-set-geosite", "geosite-cn"),
+        ("geosite:gfw", "rule-set-geosite", "geosite-gfw"),
+        ("geosite:greatfire", "rule-set-geosite", "geosite-greatfire"),
+        ("geosite:google", "rule-set-geosite", "geosite-google"),
+        ("geoip:cn", "rule-set-geoip", "geoip-cn"),
+        ("geoip:facebook", "rule-set-geoip", "geoip-facebook"),
+        ("geoip:fastly", "rule-set-geoip", "geoip-fastly"),
+        ("geoip:google", "rule-set-geoip", "geoip-google"),
+        ("geoip:netflix", "rule-set-geoip", "geoip-netflix"),
+        ("geoip:telegram", "rule-set-geoip", "geoip-telegram"),
+        ("geoip:twitter", "rule-set-geoip", "geoip-twitter"),
+    )
+}
+IRAN_SINGBOX_RULE_SETS = {
+    key: f"https://raw.githubusercontent.com/chocolate4u/Iran-sing-box-rules/rule-set/{tag}.srs"
+    for key, tag in (("geosite:ir", "geosite-ir"), ("geoip:ir", "geoip-ir"))
+}
 
 
 def fetch(url: str) -> bytes:

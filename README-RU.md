@@ -311,7 +311,7 @@ cargo run --release -p lumen-ui --bin Lumen
 ./linux/packaging/build_deb.sh
 ```
 
-Установщик и portable-архив появятся в `rust/dist`. Для локальной проверки распакованного приложения используйте `python build.py --no-zip --no-installer --stage-dir <пустой-каталог>`. Эталонный клиент Python/QML по-прежнему запускается командой `python run_qml.py` после установки зависимостей из `windows/requirements.txt`.
+Установщик и portable-архив появятся в `rust/dist`. Для локальной проверки распакованного приложения используйте `python build.py --no-zip --no-installer --stage-dir <пустой-каталог>`.
 
 **Android** использует Kotlin и Jetpack Compose. Настройте JDK 17 и Android SDK.
 

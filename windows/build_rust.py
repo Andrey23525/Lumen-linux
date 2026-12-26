@@ -13,8 +13,8 @@ import tomllib
 from contextlib import contextmanager
 from pathlib import Path
 
-import build_qml as packaging
-from scripts.stage_lumen_domains import WORKERS
+import packaging
+from scripts.stage_lumen_cores import WORKERS
 
 WORKSPACE_ROOT = packaging.REPO_ROOT
 RUST_DIR = WORKSPACE_ROOT / "rust"

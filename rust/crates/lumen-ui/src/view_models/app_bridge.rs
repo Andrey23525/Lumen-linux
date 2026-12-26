@@ -628,7 +628,7 @@ fn flag_sprite_symbols() -> &'static std::collections::HashMap<String, (String, 
     use std::sync::OnceLock;
     static SYMBOLS: OnceLock<std::collections::HashMap<String, (String, String)>> = OnceLock::new();
     SYMBOLS.get_or_init(|| {
-        let text = include_str!("../../../../../windows/xray_fluent/qml_app/qml/assets/flags.svg");
+        let text = include_str!("../../../../../windows/assets/flags.svg");
         let symbol_re = regex::Regex::new(
             r#"(?s)<symbol\s+[^>]*id="([A-Za-z]{2})"[^>]*viewBox="([^"]+)"[^>]*>(.*?)</symbol>"#,
         )

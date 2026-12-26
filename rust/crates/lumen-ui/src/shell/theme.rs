@@ -1904,7 +1904,7 @@ fn load_fonts_once(family: &str) -> &'static LoadedFonts {
         let icon_font = icon_font_candidates().iter().find_map(read_font_file)
             .map_or_else(
                 || FontData::from_static(include_bytes!(
-                    "../../../../../windows/xray_fluent/qml_app/assets/fonts/SegoeIcons.ttf"
+                    "../../../../../windows/assets/fonts/SegoeIcons.ttf"
                 )),
                 FontData::from_owned,
             );

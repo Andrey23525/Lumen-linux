@@ -15,7 +15,7 @@ pub(in crate::shell) const DONATION_URL: &str =
 pub(in crate::shell) const USDT_ADDRESS: &str = "TWHsuUDru4pXBcGpfeKfzymbkfajyFnb2s";
 const QR: &[u8] = include_bytes!(concat!(
     env!("CARGO_MANIFEST_DIR"),
-    "/../../../windows/xray_fluent/qml_app/qml/assets/usdt-trc20-qr.png"
+    "/../../../windows/assets/usdt-trc20-qr.png"
 ));
 
 #[derive(Clone, Copy)]
