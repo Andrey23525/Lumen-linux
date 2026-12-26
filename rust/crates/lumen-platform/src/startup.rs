@@ -288,7 +288,50 @@ pub fn set_startup_enabled(app_name: &str, enabled: bool, command: &str) -> Resu
 }
 
 #[cfg(not(windows))]
-pub fn set_startup_enabled(_app_name: &str, _enabled: bool, _command: &str) -> Result<()> {
+fn autostart_file(app_name: &str) -> Option<PathBuf> {
+    if !cfg!(target_os = "linux") {
+        return None;
+    }
+    let base = std::env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".config")))?;
+    Some(base.join("autostart").join(format!("{}.desktop", app_name.to_lowercase())))
+}
+
+#[cfg(not(windows))]
+pub fn set_startup_enabled(app_name: &str, enabled: bool, command: &str) -> Result<()> {
+    let Some(path) = autostart_file(app_name) else {
+        return Ok(());
+    };
+    if enabled {
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        let contents = format!(
+            "[Desktop Entry]\nType=Application\nName={app_name}\nExec={command}\n\
+             X-GNOME-Autostart-enabled=true\nTerminal=false\n"
+        );
+        std::fs::write(path, contents)?;
+    } else if path.is_file() {
+        let mut contents = std::fs::read_to_string(&path)?;
+        if contents.contains("X-GNOME-Autostart-enabled=") {
+            contents = contents
+                .lines()
+                .map(|line| {
+                    if line.starts_with("X-GNOME-Autostart-enabled=") {
+                        "X-GNOME-Autostart-enabled=false"
+                    } else {
+                        line
+                    }
+                })
+                .collect::<Vec<_>>()
+                .join("\n");
+            contents.push('\n');
+        } else {
+            contents.push_str("Hidden=true\n");
+        }
+        std::fs::write(path, contents)?;
+    }
     Ok(())
 }
 
@@ -329,8 +372,21 @@ pub fn get_startup_state(app_name: &str) -> Result<&'static str> {
 }
 
 #[cfg(not(windows))]
-pub fn get_startup_state(_app_name: &str) -> Result<&'static str> {
-    Ok(STARTUP_STATE_ABSENT)
+pub fn get_startup_state(app_name: &str) -> Result<&'static str> {
+    let Some(path) = autostart_file(app_name) else {
+        return Ok(STARTUP_STATE_ABSENT);
+    };
+    let Ok(contents) = std::fs::read_to_string(path) else {
+        return Ok(STARTUP_STATE_ABSENT);
+    };
+    let disabled = contents.lines().any(|line| {
+        line.trim() == "Hidden=true" || line.trim() == "X-GNOME-Autostart-enabled=false"
+    });
+    Ok(if disabled {
+        STARTUP_STATE_DISABLED
+    } else {
+        STARTUP_STATE_ENABLED
+    })
 }
 
 #[cfg(windows)]
@@ -370,7 +426,22 @@ pub fn is_process_elevated() -> bool {
 
 #[cfg(not(windows))]
 pub fn is_process_elevated() -> bool {
-    true
+    if !cfg!(target_os = "linux") {
+        return false;
+    }
+    let Ok(status) = std::fs::read_to_string("/proc/self/status") else {
+        return false;
+    };
+    let mut uid = None;
+    let mut caps = None;
+    for line in status.lines() {
+        if let Some(value) = line.strip_prefix("Uid:") {
+            uid = value.split_whitespace().next().and_then(|value| value.parse::<u32>().ok());
+        } else if let Some(value) = line.strip_prefix("CapEff:") {
+            caps = u64::from_str_radix(value.trim(), 16).ok();
+        }
+    }
+    uid == Some(0) || caps.is_some_and(|caps| caps & (1 << 12) != 0)
 }
 
 #[cfg(windows)]
@@ -399,7 +470,38 @@ pub fn relaunch_as_admin(extra_args: Option<&[String]>) -> bool {
 }
 
 #[cfg(not(windows))]
-pub fn relaunch_as_admin(_extra_args: Option<&[String]>) -> bool {
+pub fn relaunch_as_admin(extra_args: Option<&[String]>) -> bool {
+    if !cfg!(target_os = "linux") {
+        return false;
+    }
+    let Some(executable) = std::env::current_exe().ok() else {
+        return false;
+    };
+    let mut args: Vec<String> = std::env::args()
+        .skip(1)
+        .filter(|arg| !matches!(arg.as_str(), "--tray" | "--relaunch-as-admin" | "--relaunched"))
+        .collect();
+    if let Some(extra) = extra_args {
+        args.extend(extra.iter().cloned());
+    }
+    args.push("--relaunch-as-admin".to_string());
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    for helper in ["pkexec", "sudo"] {
+        let available = std::env::split_paths(&path)
+            .map(|dir| dir.join(helper))
+            .any(|candidate| candidate.is_file());
+        if !available {
+            continue;
+        }
+        let mut command = std::process::Command::new(helper);
+        if helper == "sudo" {
+            command.arg("-E");
+        }
+        command.arg(&executable).args(&args);
+        if command.spawn().is_ok() {
+            return true;
+        }
+    }
     false
 }
 
@@ -952,6 +1054,7 @@ fn installed_executable_path() -> Option<PathBuf> {
     None
 }
 
+#[cfg(windows)]
 pub fn build_startup_command(in_tray: bool) -> String {
     let tray_args: Vec<String> = if in_tray {
         vec!["--tray".to_string()]
@@ -990,6 +1093,26 @@ pub fn build_startup_command(in_tray: bool) -> String {
     ];
     args.extend(tray_args);
     list2cmdline(&args)
+}
+
+#[cfg(not(windows))]
+pub fn build_startup_command(in_tray: bool) -> String {
+    fn quote(value: &str) -> String {
+        if value
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || "/._-+:=@".contains(ch))
+        {
+            value.to_string()
+        } else {
+            format!("'{}'", value.replace('\'', "'\\''"))
+        }
+    }
+    let executable = current_executable_path();
+    let mut command = quote(&executable.to_string_lossy());
+    if in_tray {
+        command.push_str(" --tray");
+    }
+    command
 }
 
 #[cfg(test)]
@@ -1036,6 +1159,7 @@ mod tests {
         assert!(xml.starts_with("<?xml version=\"1.0\" encoding=\"UTF-16\"?>\n"));
     }
 
+    #[cfg(windows)]
     #[test]
     fn task_xml_binds_user_and_tray_launch() {
         let xml = build_startup_task_xml(
@@ -1054,6 +1178,7 @@ mod tests {
         assert!(xml.contains("<WorkingDirectory>C:\\Program Files\\Lumen</WorkingDirectory>"));
     }
 
+    #[cfg(windows)]
     #[test]
     fn task_xml_escapes_paths() {
         let xml = build_startup_task_xml("\"D:\\R&D <x>\\Lumen.exe\"", "PC\\user");

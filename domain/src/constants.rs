@@ -189,29 +189,39 @@ pub fn grouped_cores_dir() -> PathBuf {
     }
 }
 
+fn core_executable_name(base: &str) -> String {
+    if cfg!(windows) {
+        format!("{base}.exe")
+    } else {
+        base.to_string()
+    }
+}
+
 /// Default Xray core path.
 pub fn xray_path_default() -> PathBuf {
-    let candidate = resource_root().join("core").join("xray.exe");
+    let name = core_executable_name("xray");
+    let candidate = resource_root().join("core").join(&name);
     if candidate.exists() {
         return candidate;
     }
     resource_root()
         .parent()
-        .map(|p| p.join("core").join("xray.exe"))
+        .map(|p| p.join("core").join(&name))
         .unwrap_or(candidate)
 }
 
 pub fn singbox_path_default() -> PathBuf {
+    let name = core_executable_name("sing-box");
     let candidate = resource_root()
         .join("core")
         .join("sing-box-extended")
-        .join("sing-box.exe");
+        .join(&name);
     if candidate.exists() {
         return candidate;
     }
     resource_root()
         .parent()
-        .map(|p| p.join("core").join("sing-box-extended").join("sing-box.exe"))
+        .map(|p| p.join("core").join("sing-box-extended").join(&name))
         .unwrap_or(candidate)
 }
 

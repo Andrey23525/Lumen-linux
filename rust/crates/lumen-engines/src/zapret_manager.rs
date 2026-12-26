@@ -1979,6 +1979,7 @@ mod tests {
         assert!(manager.shared.state.lock().settle_until.is_some());
     }
 
+    #[cfg(windows)]
     #[test]
     fn at_config_quotes_and_hashes_stably() {
         let dir = tempfile::tempdir().unwrap();

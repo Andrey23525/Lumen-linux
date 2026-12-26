@@ -61,16 +61,34 @@ impl Drop for PrimaryInstance {
     }
 }
 
+fn writable_dir(path: &PathBuf) -> bool {
+    if fs::create_dir_all(path).is_err() {
+        return false;
+    }
+    let probe = path.join(format!(".lumen-write-{}", std::process::id()));
+    match fs::File::create_new(&probe) {
+        Ok(file) => {
+            drop(file);
+            let _ = fs::remove_file(probe);
+            true
+        }
+        Err(_) => false,
+    }
+}
+
 fn runtime_paths() -> (PathBuf, PathBuf) {
+    let fallback = || {
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        env::var_os("HOME").hash(&mut hasher);
+        env::temp_dir().join(format!("lumen-{:016x}", hasher.finish()))
+    };
     let base = env::var_os("XDG_RUNTIME_DIR")
         .map(PathBuf::from)
-        .filter(|path| path.is_dir())
-        .unwrap_or_else(|| {
-            let mut hasher = std::collections::hash_map::DefaultHasher::new();
-            env::var_os("HOME").hash(&mut hasher);
-            env::temp_dir().join(format!("lumen-{:016x}", hasher.finish()))
-        });
-    let _ = fs::create_dir_all(&base);
+        .filter(|path| writable_dir(path))
+        .unwrap_or_else(fallback);
+    if !writable_dir(&base) {
+        let _ = fs::create_dir_all(&base);
+    }
     (
         base.join("Lumen.SingleInstance.lock"),
         base.join("Lumen.SingleInstance.sock"),
