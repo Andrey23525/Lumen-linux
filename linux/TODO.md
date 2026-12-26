@@ -1,5 +1,8 @@
 # Linux support — open tasks
 
+The Rust/egui client is now the primary Linux implementation. Remaining work
+is tracked in `docs/RUST_REWRITE_PLAN.md` at the repository root.
+
 Status: the baseline (launch + local SOCKS/HTTP proxy + GNOME/KDE system proxy)
 and **TUN (VPN) mode** are implemented. TUN works by relaunching the whole
 application under root (see below); this document lists what remains.

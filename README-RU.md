@@ -69,7 +69,7 @@ TCP/ICMP проверяют доступность адреса; проверк�
 
 **Windows** — переключение совместимых серверов sing-box без перезапуска ядра в TUN и системном прокси. Xray для профилей, которым он необходим, пресеты zapret для обхода DPI, маршрутизация Discord, управление из трея и резервные копии профиля.
 
-**Linux** — подключение через локальный SOCKS/HTTP-прокси или TUN (VPN) с системным прокси для GNOME и KDE. Использует тот же десктопный код и механизм обновления ядер, что и Windows; для TUN нужны права root, функции уровня процессов пока недоступны. См. [`linux/README.md`](linux/README.md).
+**Linux** — подключение через локальный SOCKS/HTTP-прокси или TUN (VPN) с системным прокси для GNOME и KDE. Собирается из того же Rust-workspace и общего crate `domain`, что и Windows; для TUN нужны root или `CAP_NET_ADMIN`. См. [`linux/README.md`](linux/README.md).
 
 **Android** — VPN устройства или локальный прокси. Управление через виджеты и плитку быстрых настроек, авторизация SOCKS5 и ненавязчивые уведомления об обновлениях. Ручная смена сервера перезапускает подключение.
 
@@ -302,12 +302,13 @@ cd windows
 python build.py
 ```
 
-**Linux** использует общий десктопный код из `windows/`; в `linux/` лежат только лаунчер и упаковка.
+**Linux** использует общий Rust-workspace в корне репозитория.
 
 ```bash
-cd linux
-./run.sh        # создаёт venv и запускает Lumen
-# или: python3 -m pip install -r requirements.txt && python3 run_qml.py
+cargo run --release -p lumen-ui --bin Lumen
+# или сборка пакетов:
+./linux/packaging/build_appimage.sh
+./linux/packaging/build_deb.sh
 ```
 
 Установщик и portable-архив появятся в `rust/dist`. Для локальной проверки распакованного приложения используйте `python build.py --no-zip --no-installer --stage-dir <пустой-каталог>`. Эталонный клиент Python/QML по-прежнему запускается командой `python run_qml.py` после установки зависимостей из `windows/requirements.txt`.

@@ -69,7 +69,7 @@ TCP/ICMP checks measure address reachability; real-proxy checks test traffic thr
 
 **Windows** — switch compatible sing-box servers without restarting the core in TUN or system-proxy mode. Use Xray for profiles that need it, zapret presets for DPI bypass, Discord routing, tray controls and profile backups.
 
-**Linux** — connect through the local SOCKS/HTTP proxy or TUN (VPN) mode, with system-proxy support for GNOME and KDE. Shares the same desktop codebase and core-update pipeline as Windows; TUN requires root and process-level features are not yet available. See [`linux/README.md`](linux/README.md).
+**Linux** — connect through the local SOCKS/HTTP proxy or TUN (VPN) mode, with system-proxy support for GNOME and KDE. Built from the same Rust workspace and shared `domain` crate as Windows; TUN requires root or `CAP_NET_ADMIN`. See [`linux/README.md`](linux/README.md).
 
 **Android** — connect through Android VPN or run a local proxy. Control the connection from widgets and Quick Settings, configure SOCKS5 credentials and receive lightweight update notifications. Manual server changes restart the connection.
 
@@ -301,12 +301,13 @@ cd windows
 python build.py
 ```
 
-**Linux** shares the Windows desktop codebase; only the launcher and packaging live under `linux/`.
+**Linux** uses the shared Rust workspace in the repository root.
 
 ```bash
-cd linux
-./run.sh        # creates a venv and launches Lumen
-# or: python3 -m pip install -r requirements.txt && python3 run_qml.py
+cargo run --release -p lumen-ui --bin Lumen
+# or build packages:
+./linux/packaging/build_appimage.sh
+./linux/packaging/build_deb.sh
 ```
 
 The installer and portable archive are written to `rust/dist`. To keep a staged app for local testing, use `python build.py --no-zip --no-installer --stage-dir <empty-directory>`. The Python/QML reference client can still be run with `python run_qml.py` after installing `windows/requirements.txt`.

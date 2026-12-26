@@ -3,12 +3,14 @@
 ## Project Structure & Module Organization
 
 Lumen is a multi-platform application supporting Windows, Linux and Android:
-- **`windows/`**: Windows Desktop Python/PyQt6 QML client (`run_qml.py`, `xray_fluent/`). Also hosts the shared desktop codebase that Linux reuses.
-- **`linux/`**: Linux launcher and packaging (`run_qml.py`, `run.sh`, `.desktop`, AppImage); reuses the `windows/xray_fluent` shared client.
+- **`domain/`**: Shared Rust domain crate `lumen-domain` (models, link parsing, routing, subscriptions, storage, diagnostics, updates).
+- **`rust/`**: Rust/egui desktop workspace crates (`lumen-platform`, `lumen-engines`, `lumen-app`, `lumen-ui`) used by Windows and Linux.
+- **`windows/`**: Windows packaging, resources, and the legacy Python/PyQt6 QML reference client (`run_qml.py`, `xray_fluent/`).
+- **`linux/`**: Linux packaging (`run_qml.py`, `run.sh`, `.desktop`, AppImage/deb) and legacy Python launcher for the reference client.
 - **`android/`**: Android Jetpack Compose native client (`:app`, `:ui`, `:core:config`, `:core:database`, `:core:engine`, `:core:vpn`).
 
-### Windows Client (`windows/`)
-The main launcher is `windows/run_qml.py`, which enters `windows/xray_fluent/qml_app/main_qml.py`. Core application logic lives in `windows/xray_fluent/`: `application/` contains service orchestration, `engines/xray/` and `engines/singbox/` build and run proxy/TUN backends, and `qml_app/bridge/` exposes Python models and actions to QML. QML views are in `windows/xray_fluent/qml_app/qml/`.
+### Desktop Client (Rust workspace)
+The Rust entry point is `cargo run --release -p lumen-ui --bin Lumen` from the repository root. The shared domain crate lives in `domain/`; platform-specific code is behind `cfg` in `rust/crates/lumen-platform`, proxy/TUN orchestration in `rust/crates/lumen-engines`, application services in `rust/crates/lumen-app`, and the egui interface in `rust/crates/lumen-ui`. Python sources remain only as the reference/migration client until parity is complete.
 
 ### Android Client (`android/`)
 Modular Jetpack Compose application built with Kotlin, Room DB, sing-box extended Go core, and Android VpnService.
@@ -28,6 +30,13 @@ pip install -r requirements.txt
 python run_qml.py
 pytest
 python build_qml.py
+```
+
+### Linux
+```bash
+cargo run --release -p lumen-ui --bin Lumen
+./linux/packaging/build_appimage.sh
+./linux/packaging/build_deb.sh
 ```
 
 ### Android
