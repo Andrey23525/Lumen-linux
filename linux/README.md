@@ -25,6 +25,9 @@ The Linux client is built from the Rust/egui workspace in the repository root
 - **Connection balancer** — select Xray-compatible servers in the server list,
   right-click and choose “Create balancer”; least-ping, round-robin and random
   strategies are available.
+- **Desktop integration** — running from source or an AppImage writes a
+  per-user `org.lumen.Lumen.desktop` and icon, so the panel shows the Lumen icon
+  on both Wayland and X11.
 
 Not yet available on Linux: per-process traffic accounting, zapret, Discord
 proxy, and full parity of the Windows shell chrome. See [`TODO.md`](TODO.md).

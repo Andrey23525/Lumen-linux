@@ -244,6 +244,20 @@ fn existing_config_needs_no_default_and_failed_read_keeps_the_selection() -> Res
 }
 
 #[test]
+fn empty_active_config_is_repaired_from_template() -> Result<()> {
+    let mut fixture = Fixture::new()?;
+    let expected = r#"{"repaired":true}"#;
+    fixture.put("templates/xray/default.json", expected)?;
+    let config = fixture.put("configs/xray/default.json", "")?;
+    let (path, text) =
+        fixture.call(|service, session| service.load_active_config_text(session, ProfileEngine::Xray))?;
+    assert_eq!(path, config.canonicalize()?);
+    assert_eq!(text, expected);
+    assert_eq!(fs::read_to_string(&config)?, expected);
+    Ok(())
+}
+
+#[test]
 fn invalid_selection_or_template_does_not_replace_active_config() -> Result<()> {
     for engine in [ProfileEngine::Singbox, ProfileEngine::Xray] {
         let mut fixture = Fixture::new()?;

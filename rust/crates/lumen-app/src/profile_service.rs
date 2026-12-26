@@ -306,22 +306,32 @@ impl ProfileService {
     ) -> Result<PathBuf> {
         let resolved =
             self.resolve_selected(&session.state.settings, engine, Location::Config, path)?;
-        if !resolved.try_exists()? {
+        let exists = resolved.try_exists()?;
+        // Older builds could leave a zero-byte active config when the default
+        // template was missing. Such a file was never valid user content;
+        // repair it from the matching template instead of failing forever.
+        if !exists || resolved.metadata()?.len() == 0 {
             let template = if path.is_some() {
                 self.matching_template(engine, &resolved)?
             } else {
                 self.get_active_template_path(&session.state.settings, engine)
             };
-            if let Some(template) = template {
-                Self::replace_from_template(&resolved, &read_profile_text(&template)?)?;
-                self.set_active(session, engine, Location::Template, &template, false)?;
+            let text = if let Some(template) = &template {
+                read_profile_text(template)?
             } else {
-                let default = default_template_text(
+                default_template_text(
                     &self.directory(engine, Location::Template),
                     engine.default_name(),
                     engine.directory(),
-                )?;
-                Self::replace_from_template(&resolved, &default)?;
+                )?
+            };
+            if exists {
+                write_profile_text(&resolved, &text)?;
+            } else {
+                Self::replace_from_template(&resolved, &text)?;
+            }
+            if let Some(template) = template {
+                self.set_active(session, engine, Location::Template, &template, false)?;
             }
         }
         self.set_active(session, engine, Location::Config, &resolved, true)?;

@@ -6,6 +6,9 @@
 * feat(linux): add a connection balancer built from selected Xray-compatible servers (least ping, round robin, random)
 * feat(linux): use KSNI for the tray icon and menu; close-to-tray works with the right-click Exit item
 * fix(linux): load system fonts for CJK, Persian/Arabic and symbol glyphs; associate the window with its desktop icon
+* fix(linux): enable native clipboard events and Wayland data-control so links can be pasted
+* fix(linux): register a user desktop entry and icon for source/AppImage runs
+* fix(profiles): seed templates from the checkout in source runs and repair zero-byte default configs instead of showing a JSON parse error
 * chore: removed the legacy Python/PyQt/QML desktop client, its tests, launchers and release workflows
 * fix(routing): preserve Linux system-proxy split tunneling and hot-switch direct bootstrap routes in generated configurations
 

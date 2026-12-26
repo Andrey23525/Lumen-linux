@@ -458,8 +458,7 @@ impl AppController {
         let path = resolve_profile_path(&directory, value.as_deref(), default_name, label)?;
         if !path.exists() {
             let template_directory = data_dir().join("templates").join(engine_directory);
-            let text = default_template_text(&template_directory, default_name, engine_directory)
-                .unwrap_or_else(|_| String::new());
+            let text = default_template_text(&template_directory, default_name, engine_directory)?;
             crate::config_profiles::write_profile_text(&path, &text)?;
         }
         Ok(path)

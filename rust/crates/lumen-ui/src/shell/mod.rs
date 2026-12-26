@@ -16,6 +16,8 @@
 
 pub mod geometry;
 pub(crate) mod clipboard;
+#[cfg(target_os = "linux")]
+mod desktop_entry;
 pub(crate) mod motion;
 pub(crate) mod widgets;
 pub(crate) mod fluent_menu;
@@ -133,6 +135,8 @@ fn confirm_local_copy() -> bool {
 pub fn run() -> i32 {
     // The rendering backend is fixed to glow (OpenGL) at compile time.
     win_native::set_app_user_model_id();
+    #[cfg(target_os = "linux")]
+    desktop_entry::ensure();
 
     let launch_arguments: Vec<String> = std::env::args().collect();
 

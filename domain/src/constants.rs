@@ -86,7 +86,10 @@ pub fn base_dir() -> &'static PathBuf {
 }
 
 fn install_data_dir() -> PathBuf {
-    base_dir().join("data")
+    // Cargo builds stage engine resources in `windows/`; installed packages
+    // keep `data/` next to the executable. Both contain the default templates
+    // used to seed a fresh user profile.
+    resource_root().join("data")
 }
 
 /// Resolve paths only. Reading a path must never move, seed or delete a profile.
