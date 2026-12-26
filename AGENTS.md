@@ -1,5 +1,13 @@
 # Repository Guidelines
 
+## Before Work
+
+Read the current documents in `docs/` before starting work. At minimum read
+`docs/ARCHITECTURE.md` for the current Rust workspace layout, data flow and
+platform boundaries. Keep the architecture document updated when structure,
+module ownership or platform behavior changes. `docs/` is ignored by git and
+contains local working documents.
+
 ## Project Structure & Module Organization
 
 Lumen is a multi-platform application supporting Windows, Linux and Android:
