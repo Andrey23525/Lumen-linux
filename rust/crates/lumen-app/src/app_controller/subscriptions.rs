@@ -3,11 +3,14 @@
 
 use std::collections::HashSet;
 
+use lumen_domain::config::balancer::build_xray_balancer_config;
+use lumen_domain::link_parser::py_str_or;
 use lumen_domain::models::Node;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::app_controller::{AppController, AppEvent, DelayedAction};
 use crate::node_service::{ImportOptions, MoveNode, NodeEvent, NodePatch, NodeService, all_groups};
+use crate::node_runtime_service::{is_native_singbox_only_node, prepare_node_for_runtime};
 use crate::subscription_dispatcher::{
     SubscriptionDispatchContext, SubscriptionDispatchEvent, SubscriptionEvent, SubscriptionRequest,
 };
@@ -140,6 +143,80 @@ impl AppController {
             return String::new();
         }
         self.node_edit(|service| service.add_manual(node).unwrap_or_default())
+    }
+
+    /// Create a synthetic AUTO node whose Xray profile balances connections
+    /// across the selected servers (v2rayN-style multi-server load balancing).
+    pub fn create_balancer_node(
+        &mut self,
+        node_ids: &[String],
+        strategy: &str,
+        name: &str,
+    ) -> Result<String, String> {
+        if !self.profile_loaded() {
+            self.emit_status("warning", "Сначала откройте зашифрованный профиль");
+            return Err("Сначала откройте зашифрованный профиль".into());
+        }
+        let mut seen = HashSet::new();
+        let mut members = Vec::new();
+        let mut group = String::new();
+        for id in node_ids {
+            if !seen.insert(id.as_str()) {
+                continue;
+            }
+            let Some(node) = self.state.nodes.iter().find(|node| node.id == *id) else {
+                continue;
+            };
+            let protocol = py_str_or(node.outbound.get("protocol"), &node.scheme)
+                .trim()
+                .to_lowercase();
+            if matches!(protocol.as_str(), "xray_config" | "singbox_config") {
+                return Err(format!(
+                    "Сервер «{}» является группой и не может входить в балансировщик.",
+                    node.name
+                ));
+            }
+            if is_native_singbox_only_node(Some(node)) {
+                return Err(format!(
+                    "Сервер «{}» не поддерживается ядром Xray. Балансировщик работает только с Xray-совместимыми серверами.",
+                    node.name
+                ));
+            }
+            let mut member = node.clone();
+            if let Some(problem) = prepare_node_for_runtime(Some(&mut member), |_| {}) {
+                return Err(problem);
+            }
+            if group.is_empty() {
+                group = member.group.clone();
+            }
+            members.push((member.name.clone(), member.outbound.clone()));
+        }
+        let config = build_xray_balancer_config(&members, strategy)?;
+        let name = name.trim();
+        let mut node = Node::new();
+        node.name = if name.is_empty() {
+            format!("Балансировщик ({})", members.len())
+        } else {
+            name.to_string()
+        };
+        node.scheme = "auto".into();
+        node.group = group;
+        node.outbound = json!({
+            "protocol": "xray_config",
+            "xray_config": config,
+        });
+        node.tags = vec!["balancer".into()];
+        node.description = members
+            .iter()
+            .map(|(member, _)| member.as_str())
+            .collect::<Vec<_>>()
+            .join(", ");
+        let id = self.add_manual_node(node);
+        if id.is_empty() {
+            Err("Не удалось добавить балансировщик.".into())
+        } else {
+            Ok(id)
+        }
     }
 
     /// Python `update_node`.

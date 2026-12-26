@@ -1856,6 +1856,51 @@ fn ui_font_candidates(family: &str) -> Vec<PathBuf> {
             paths.push(fonts.join("seguisb.ttf"));
         }
     }
+    #[cfg(target_os = "linux")]
+    {
+        // Egui does not discover system fonts on its own. Ask fontconfig for
+        // the default UI face and for faces that cover the scripts the UI
+        // ships translations for; without these the language buttons and
+        // non-Latin server names render as missing-glyph boxes.
+        let mut queries = vec!["sans-serif"];
+        queries.extend([
+            "sans-serif:lang=zh-cn",
+            "sans-serif:lang=zh-tw",
+            "sans-serif:lang=ja",
+            "sans-serif:lang=ko",
+            "sans-serif:lang=fa",
+            "sans-serif:lang=ar",
+            "sans-serif:lang=he",
+            "sans-serif:lang=th",
+            "sans-serif:lang=hi",
+            ":charset=2193",
+            ":charset=2713",
+        ]);
+        for query in queries {
+            if let Ok(output) = std::process::Command::new("fc-match")
+                .args(["-f", "%{file}", query])
+                .output()
+                && output.status.success()
+            {
+                let path = String::from_utf8_lossy(&output.stdout).trim().to_string();
+                if !path.is_empty() {
+                    paths.push(PathBuf::from(path));
+                }
+            }
+        }
+        // Keep working when fontconfig is not installed.
+        for path in [
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+            "/usr/share/fonts/TTF/DejaVuSans.ttf",
+            "/usr/share/fonts/noto/NotoSans-Regular.ttf",
+            "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
+            "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+            "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+            "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
+        ] {
+            paths.push(PathBuf::from(path));
+        }
+    }
     paths
 }
 

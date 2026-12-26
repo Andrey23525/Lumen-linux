@@ -1755,5 +1755,16 @@
   "Профиль на месте": "Your profile carries over",
   "Серверы, подписки и настройки прежней версии открываются автоматически.": "Servers, subscriptions and settings from the previous version open automatically.",
   "Привычный интерфейс": "Familiar interface",
-  "Обновлены список серверов, меню в трее и уведомления.": "Updated the server list, tray menu and notifications."
+  "Обновлены список серверов, меню в трее и уведомления.": "Updated the server list, tray menu and notifications.",
+  "Балансировщик создан": "Balancer created",
+  "Создать балансировщик ({count})": "Create balancer ({count})",
+  "Создать балансировщик из выбранных": "Create balancer from selected",
+  "Балансировщик соединений": "Connection balancer",
+  "Соединения распределяются между выбранными серверами. Используйте Xray-совместимые протоколы (без Hysteria2/TUIC/WireGuard).": "Connections are distributed across the selected servers. Use Xray-compatible protocols (no Hysteria2/TUIC/WireGuard).",
+  "Авто (минимальный пинг)": "Auto (lowest ping)",
+  "По очереди": "Round robin",
+  "Случайно": "Random",
+  "Имя балансировщика": "Balancer name",
+  "Например: Балансировщик": "For example: Balancer",
+  "Для балансировщика выберите минимум два сервера.": "Select at least two servers for the balancer."
 }

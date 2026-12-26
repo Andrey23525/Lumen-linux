@@ -89,8 +89,7 @@ idna = "1"
 unicode-general-category = "1"
 tonic = { version = "0.14", default-features = false, features = ["transport", "codegen"] }
 prost = "0.14"
-tray-icon = "0.26"
-muda = "0.17"
+tray-icon = { version = "0.26", default-features = false }
 
 lumen-domain = { path = "domain" }
 lumen-platform = { path = "rust/crates/lumen-platform" }

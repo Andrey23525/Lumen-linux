@@ -31,9 +31,13 @@ url = { workspace = true }
 anyhow = { workspace = true }
 parking_lot = { workspace = true }
 tray-icon = { workspace = true }
-muda = { workspace = true }
 arboard = { version = "3.7", default-features = false }
 qrcode = { workspace = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# KSNI talks StatusNotifier over D-Bus directly: no GTK main loop or
+# libappindicator runtime is needed for the tray icon and its menu.
+tray-icon = { workspace = true, features = ["ksni"] }
 
 [target.'cfg(windows)'.dependencies]
 windows = { workspace = true }

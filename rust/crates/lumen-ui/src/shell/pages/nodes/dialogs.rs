@@ -158,6 +158,103 @@ impl NodesPage {
         action == DialogAction::None
     }
 
+    /// Balance group: pick a strategy and a name, then generate an Xray AUTO
+    /// node from the selected servers.
+    pub(super) fn balancer_dialog(
+        &mut self,
+        ctx: &Context,
+        theme: &Theme,
+        bridge: &mut AppBridge,
+        ids: &[String],
+    ) -> bool {
+        let values = ["leastPing", "roundRobin", "random"];
+        let labels = vec![
+            tr("Авто (минимальный пинг)", &[]),
+            tr("По очереди", &[]),
+            tr("Случайно", &[]),
+        ];
+        let mut current = values
+            .iter()
+            .position(|value| *value == self.second)
+            .unwrap_or(0);
+        let mut create = false;
+        let (cancel, close) = fluent_dialog::custom(
+            ctx,
+            theme,
+            "nodes-balancer",
+            480.0,
+            18.0,
+            115,
+            true,
+            |ui, width| {
+                body_text(
+                    ui,
+                    &tr("Балансировщик соединений", &[]),
+                    bold(theme.font_strong as f32),
+                    theme.text,
+                );
+                ui.add_space(12.0);
+                small(
+                    ui,
+                    theme,
+                    &tr(
+                        "Соединения распределяются между выбранными серверами. Используйте Xray-совместимые протоколы (без Hysteria2/TUIC/WireGuard).",
+                        &[],
+                    ),
+                    theme.text_faint,
+                );
+                ui.add_space(12.0);
+                small(ui, theme, &tr("Стратегия", &[]), theme.text_muted);
+                ui.add_space(6.0);
+                if let Some(index) =
+                    widgets::combo(ui, theme, "nodes-balancer-strategy", width, &labels, Some(current), true)
+                {
+                    current = index;
+                    self.second = values[index].to_string();
+                }
+                ui.add_space(12.0);
+                small(
+                    ui,
+                    theme,
+                    &tr("Серверов: {count}", &[("count", &ids.len().to_string())]),
+                    theme.text_muted,
+                );
+                ui.add_space(12.0);
+                small(ui, theme, &tr("Имя балансировщика", &[]), theme.text_muted);
+                ui.add_space(6.0);
+                let field = fluent_dialog::text_field(
+                    ui,
+                    theme,
+                    "nodes-balancer-name",
+                    &mut self.input,
+                    &tr("Например: Балансировщик", &[]),
+                    theme.control_fill,
+                );
+                if field.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter)) {
+                    create = true;
+                }
+                ui.add_space(12.0 + 6.0);
+                let mut cancel = false;
+                buttons(ui, theme, |ui| {
+                    create |= FluentButton::new(ButtonKind::Accent, "", &tr("Создать", &[]))
+                        .enabled(ids.len() >= 2)
+                        .show(ui, theme)
+                        .clicked();
+                    cancel = FluentButton::new(ButtonKind::Ghost, "", &tr("Отмена", &[]))
+                        .show(ui, theme)
+                        .clicked();
+                });
+                cancel
+            },
+        );
+        if create && ids.len() >= 2 {
+            let name = self.input.trim().to_string();
+            bridge.create_balancer(ids, &self.second, &name);
+            return false;
+        }
+        !(cancel || close)
+    }
+
     /// `BulkEditDialog` ("Переместить"): a 440 px popup without padding over
     /// a 40% backdrop that only Escape closes. The group combo lists the
     /// manual and subscription groups plus "Новая группа…", which shows the

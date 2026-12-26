@@ -3425,6 +3425,26 @@ impl AppBridge {
         node_id
     }
 
+    /// Create an AUTO node that load-balances connections across the selected
+    /// Xray-compatible servers.
+    pub fn create_balancer(&mut self, ids: &[String], strategy: &str, name: &str) -> bool {
+        let result = self
+            .controller
+            .lock()
+            .create_balancer_node(ids, strategy, name);
+        match result {
+            Ok(id) => {
+                self.notify("success", &tr("Балансировщик создан", &[]));
+                self.select_node(&id);
+                true
+            }
+            Err(error) => {
+                self.notify("error", &error);
+                false
+            }
+        }
+    }
+
     /// Python `bulkEditNodes` — apply a bulk group move.
     pub fn bulk_edit_nodes(&mut self, ids: &[String], operations: &Value) {
         let node_ids: HashSet<String> = ids.iter().filter(|id| !id.is_empty()).cloned().collect();

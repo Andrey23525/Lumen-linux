@@ -3,6 +3,9 @@
 * feat(desktop): rebuilt the desktop client on a single Rust/egui workspace with shared domain logic in the root `domain/` crate
 * feat(linux): native Rust client with local SOCKS/HTTP proxy, sing-box TUN mode, GNOME/KDE system proxy, XDG data paths and autostart, root/CAP_NET_ADMIN elevation, TUN firewall exceptions and `linux-amd64` core updates
 * feat(linux): AppImage and `.deb` packaging from the Rust binary
+* feat(linux): add a connection balancer built from selected Xray-compatible servers (least ping, round robin, random)
+* feat(linux): use KSNI for the tray icon and menu; close-to-tray works with the right-click Exit item
+* fix(linux): load system fonts for CJK, Persian/Arabic and symbol glyphs; associate the window with its desktop icon
 * chore: removed the legacy Python/PyQt/QML desktop client, its tests, launchers and release workflows
 * fix(routing): preserve Linux system-proxy split tunneling and hot-switch direct bootstrap routes in generated configurations
 

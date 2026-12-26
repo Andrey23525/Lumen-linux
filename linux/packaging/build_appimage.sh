@@ -31,12 +31,13 @@ stage_lumen_root "$APP_DIR"
 cat > "$APP_DIR/AppRun" <<'EOF'
 #!/bin/sh
 HERE="$(dirname "$(readlink -f "$0")")"
-exec "$HERE/usr/lib/lumen/Lumen" "$@"
+exec "$HERE/usr/bin/lumen" "$@"
 EOF
 chmod +x "$APP_DIR/AppRun"
 
 install -Dm644 linux/lumen.desktop "$APP_DIR/$APP_ID.desktop"
 install -Dm644 windows/assets/Lumen.png "$APP_DIR/lumen.png"
+install -Dm644 windows/assets/Lumen.png "$APP_DIR/.DirIcon"
 
 mkdir -p "$DIST_DIR"
 OUTPUT="$DIST_DIR/$APP_NAME-$VERSION-$ARCH.AppImage"

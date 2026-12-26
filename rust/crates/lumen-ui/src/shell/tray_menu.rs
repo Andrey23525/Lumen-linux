@@ -29,7 +29,7 @@ impl MenuEntry {
         Self { id: 0, label: label.into(), enabled: !entries.is_empty(), submenu: entries }
     }
 
-    fn is_separator(&self) -> bool {
+    pub(crate) fn is_separator(&self) -> bool {
         self.id == 0 && self.submenu.is_empty() && self.label.is_empty()
     }
 

@@ -140,6 +140,9 @@ impl MenuModel {
 pub struct TrayController {
     tray: TrayIcon,
     model: Arc<Mutex<MenuModel>>,
+    /// Last menu serialized into the native Linux/AppIndicator menu.
+    #[cfg(target_os = "linux")]
+    menu_signature: Option<String>,
     /// `self._notified` - one balloon per app run.
     notified: bool,
     // Taskbar-wait state (`_taskbar_wait_ticks` + timer).
@@ -226,6 +229,8 @@ impl TrayController {
         let mut controller = Self {
             tray,
             model,
+            #[cfg(target_os = "linux")]
+            menu_signature: None,
             notified: false,
             waiting_for_taskbar: false,
             taskbar_wait_ticks: 0,
@@ -322,6 +327,8 @@ impl TrayController {
             "{}  \u{203A}",
             tr("\u{041C}\u{0430}\u{0440}\u{0448}\u{0440}\u{0443}\u{0442}\u{0438}\u{0437}\u{0430}\u{0446}\u{0438}\u{044F}", &[])
         );
+        drop(model);
+        self.sync_linux_menu();
     }
 
     /// `_refresh_routing_actions`: the regional and custom preset lists the
@@ -330,7 +337,28 @@ impl TrayController {
         let mut model = self.model.lock();
         model.regional = regional.to_vec();
         model.custom = custom.to_vec();
+        drop(model);
+        self.sync_linux_menu();
     }
+
+    /// AppIndicator only exposes a tray menu through the platform menu. The
+    /// Windows popup is owner-drawn and cannot be reused here, so mirror the
+    /// same entries into a native menu and replace it when labels change.
+    #[cfg(target_os = "linux")]
+    fn sync_linux_menu(&mut self) {
+        let entries = self.model.lock().entries();
+        let signature = menu_signature(&entries);
+        if self.menu_signature.as_deref() == Some(signature.as_str()) {
+            return;
+        }
+        if let Some(menu) = build_linux_menu(&entries) {
+            self.tray.set_menu(Some(Box::new(menu)));
+            self.menu_signature = Some(signature);
+        }
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    fn sync_linux_menu(&mut self) {}
 
     /// `notify_hidden()`: the "app hidden to tray" balloon, once per app run
     /// (Python `_notified` is never reset while the process lives).
@@ -354,6 +382,15 @@ impl TrayController {
 
     /// Commands collected by the event handler since the last poll.
     pub fn poll_commands(&self) -> Vec<TrayCommand> {
+        #[cfg(target_os = "linux")]
+        while let Ok(event) = tray_icon::menu::MenuEvent::receiver().try_recv() {
+            if let Ok(id) = event.id.0.parse::<u32>() {
+                let mut model = self.model.lock();
+                if let Some(command) = model.command_for(id) {
+                    model.commands.push(command);
+                }
+            }
+        }
         std::mem::take(&mut self.model.lock().commands)
     }
 
@@ -482,6 +519,60 @@ impl Drop for TrayController {
     fn drop(&mut self) {
         TrayIconEvent::set_event_handler(None::<fn(TrayIconEvent)>);
     }
+}
+
+#[cfg(target_os = "linux")]
+fn menu_signature(entries: &[MenuEntry]) -> String {
+    fn push(out: &mut String, entries: &[MenuEntry]) {
+        for entry in entries {
+            out.push_str(&format!(
+                "{}|{}|{}|{};",
+                entry.id, entry.label, entry.enabled, entry.submenu.len()
+            ));
+            push(out, &entry.submenu);
+        }
+    }
+    let mut out = String::new();
+    push(&mut out, entries);
+    out
+}
+
+#[cfg(target_os = "linux")]
+fn build_linux_menu(entries: &[MenuEntry]) -> Option<tray_icon::menu::Menu> {
+    use tray_icon::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
+
+    let menu = Menu::new();
+    for entry in entries {
+        if entry.is_separator() {
+            menu.append(&PredefinedMenuItem::separator()).ok()?;
+        } else if entry.id == 0 {
+            let submenu = Submenu::new(&entry.label, entry.enabled);
+            for child in &entry.submenu {
+                if child.is_separator() {
+                    submenu.append(&PredefinedMenuItem::separator()).ok()?;
+                } else {
+                    submenu
+                        .append(&MenuItem::with_id(
+                            child.id.to_string(),
+                            &child.label,
+                            child.enabled,
+                            None,
+                        ))
+                        .ok()?;
+                }
+            }
+            menu.append(&submenu).ok()?;
+        } else {
+            menu.append(&MenuItem::with_id(
+                entry.id.to_string(),
+                &entry.label,
+                entry.enabled,
+                None,
+            ))
+            .ok()?;
+        }
+    }
+    Some(menu)
 }
 
 #[cfg(test)]

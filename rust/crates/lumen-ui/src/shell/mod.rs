@@ -231,6 +231,9 @@ pub fn run() -> i32 {
 
     let mut viewport = eframe::egui::ViewportBuilder::default()
         .with_title(APP_NAME)
+        // Match the installed desktop file on Wayland; without it the
+        // compositor cannot associate the window with Lumen's icon.
+        .with_app_id("org.lumen.Lumen")
         // Main.qml draws its own title bar (the QWindowKit custom frame).
         .with_decorations(false)
         // Main.qml `color: "transparent"`: the DWM backdrop shows through

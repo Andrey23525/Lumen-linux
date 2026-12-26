@@ -51,6 +51,7 @@ enum Dialog {
     Info,
     DeleteGroup(String),
     Move(Vec<String>),
+    Balancer(Vec<String>),
 }
 
 #[derive(Default)]
@@ -287,6 +288,17 @@ impl NodesPage {
                     .show(ui, theme, true)
                 {
                     bridge.cancel_tests();
+                }
+                let balance_label = format!(
+                    "{} ({})",
+                    tr("Создать балансировщик из выбранных", &[]),
+                    self.picked.len()
+                );
+                if Item::new("\u{e909}", &balance_label)
+                    .enabled(self.picked.len() >= 2)
+                    .show(ui, theme, true)
+                {
+                    self.open_balancer(bridge);
                 }
                 if Item::new("\u{ede1}", &tr("Экспорт всех (ссылки)", &[])).show(ui, theme, true) {
                     copy(ui, bridge.export_node_links(&[]));
@@ -695,6 +707,36 @@ impl NodesPage {
             .or_else(|| self.picked.iter().min().cloned())
     }
 
+    fn picked_ids(&self, bridge: &AppBridge) -> Vec<String> {
+        let mut ids: Vec<String> = self
+            .pick_order
+            .iter()
+            .filter(|id| self.picked.contains(*id))
+            .cloned()
+            .collect();
+        for id in visible_ids(bridge) {
+            if self.picked.contains(&id) && !ids.contains(&id) {
+                ids.push(id);
+            }
+        }
+        for id in &self.picked {
+            if !ids.contains(id) {
+                ids.push(id.clone());
+            }
+        }
+        ids
+    }
+
+    fn open_balancer(&mut self, bridge: &AppBridge) {
+        let ids = self.picked_ids(bridge);
+        if ids.len() < 2 {
+            return;
+        }
+        self.input.clear();
+        self.second = "leastPing".into();
+        self.dialog = Some(Dialog::Balancer(ids));
+    }
+
     fn pick_row(&mut self, ids: &[String], index: usize, modifiers: Modifiers) {
         let id = &ids[index];
         self.inspector_node = true;
@@ -762,6 +804,15 @@ impl NodesPage {
             .show(ui, theme, true)
         {
             bridge.cancel_tests();
+        }
+        if Item::new(
+            "\u{e909}",
+            &counted("Создать балансировщик ({count})"),
+        )
+        .enabled(self.picked.len() >= 2)
+        .show(ui, theme, true)
+        {
+            self.open_balancer(bridge);
         }
         separator(ui, theme);
         if Item::new("\u{e70f}", &tr("Редактировать", &[])).enabled(single).show(ui, theme, true) {
@@ -966,6 +1017,7 @@ impl NodesPage {
             Dialog::Info => self.info_dialog(ctx, theme, bridge, subs),
             Dialog::DeleteGroup(group) => self.delete_group_dialog(ctx, theme, bridge, &group.clone()),
             Dialog::Move(ids) => self.move_dialog(ctx, theme, bridge, subs, &ids.clone()),
+            Dialog::Balancer(ids) => self.balancer_dialog(ctx, theme, bridge, &ids.clone()),
             Dialog::Subscription => {
                 self.subscription_dialog(ctx, theme, bridge);
                 return;

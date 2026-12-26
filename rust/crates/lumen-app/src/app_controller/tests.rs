@@ -542,3 +542,58 @@ fn auto_connect_in_tun_mode_requests_admin_instead_of_proxy_fallback() {
             .any(|event| matches!(event, AppEvent::TunAdminRequired))
     );
 }
+
+#[test]
+fn created_balancer_is_an_xray_auto_node_with_a_native_balancer() {
+    let _guard = crate::test_support::CONSENT_LOCK
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    let (mut controller, _root) = test_controller();
+    controller.load_state = LoadState::Loaded;
+    let mut first = lumen_domain::link_parser::parse_single(
+        "vless://11111111-2222-3333-4444-555555555555@a.example:443#A",
+    )
+    .unwrap();
+    first.id = "a".into();
+    first.name = "A".into();
+    let mut second = lumen_domain::link_parser::parse_single(
+        "trojan://secret@b.example:443#B",
+    )
+    .unwrap();
+    second.id = "b".into();
+    second.name = "B".into();
+    let mut hy2 = lumen_domain::link_parser::parse_single(
+        "hysteria2://secret@c.example:8443#C",
+    )
+    .unwrap();
+    hy2.id = "c".into();
+    hy2.name = "C".into();
+    controller.state.nodes = vec![first, second, hy2];
+
+    let error = controller
+        .create_balancer_node(&["a".into(), "c".into()], "leastPing", "Mixed")
+        .unwrap_err();
+    assert!(error.contains("Xray"), "{error}");
+
+    let id = controller
+        .create_balancer_node(&["a".into(), "b".into()], "roundRobin", "Pool")
+        .unwrap();
+    let node = controller
+        .state
+        .nodes
+        .iter()
+        .find(|node| node.id == id)
+        .unwrap();
+    assert_eq!(node.scheme, "auto");
+    assert_eq!(node.name, "Pool");
+    assert_eq!(node.outbound["protocol"], "xray_config");
+    let config = &node.outbound["xray_config"];
+    assert_eq!(config["routing"]["balancers"][0]["tag"], "balance");
+    assert_eq!(
+        config["routing"]["balancers"][0]["strategy"]["type"],
+        "roundRobin"
+    );
+    assert_eq!(config["outbounds"][0]["tag"], "balance-0");
+    assert_eq!(config["outbounds"][1]["tag"], "balance-1");
+    assert!(config.get("observatory").is_none());
+}

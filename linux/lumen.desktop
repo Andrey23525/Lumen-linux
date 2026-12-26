@@ -7,3 +7,4 @@ Icon=lumen
 Terminal=false
 Categories=Network;
 StartupNotify=false
+StartupWMClass=org.lumen.Lumen
