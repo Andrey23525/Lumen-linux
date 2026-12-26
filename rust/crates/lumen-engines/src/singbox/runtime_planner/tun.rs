@@ -565,7 +565,8 @@ pub fn ensure_singbox_tun_runtime_contract(
             // On Windows, strict_route installs the WFP protection needed to
             // stop multihomed DNS from leaving through a physical interface.
             // The route-level DNS hijack below only sees packets already in TUN.
-            inbound["strict_route"] = json!(tun_strict_route);
+            // Linux route exclusion is handled by sing-box without strict_route.
+            inbound["strict_route"] = json!(tun_strict_route && cfg!(windows));
             inbound["stack"] = json!(stack_value);
             if tun_endpoint_independent_nat && stack_value != "system" {
                 // full-cone NAT, needs gvisor/mixed UDP stack

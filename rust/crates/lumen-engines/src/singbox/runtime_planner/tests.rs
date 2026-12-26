@@ -342,7 +342,7 @@ fn tun_runtime_uses_stable_low_mtu_v2rayn_defaults() {
     assert_eq!(inbound["stack"], json!("gvisor"));
     assert_eq!(inbound["auto_route"], json!(true));
     assert!(inbound.get("route_address").is_none());
-    assert_eq!(inbound["strict_route"], json!(true));
+    assert_eq!(inbound["strict_route"], json!(cfg!(windows)));
     assert_eq!(config["route"]["rules"][0], tun_sniff_rule());
     assert!(config["route"]["rules"].as_array().unwrap().iter().any(|rule| {
         rule.get("inbound") == Some(&json!(["tun-in"]))

@@ -30,6 +30,7 @@ use lumen_domain::core_log_limiter::CoreLogLimiter;
 use lumen_domain::log_utils::is_routine_core_log;
 use lumen_domain::path_utils::resolve_configured_path;
 use lumen_domain::pyjson;
+use lumen_platform::linux_tun_firewall::LinuxTunFirewall;
 use lumen_platform::subprocess::{
     decode_output, hidden_command, is_windows_shutting_down, check_core, run_text_owned,
     spawn_core_merged, CompletedProcess, RunError,
@@ -500,6 +501,29 @@ impl SingBoxManager {
         self.shared.state.lock().starting = value;
     }
 
+    fn allow_linux_tun_firewall(&self, interface_name: &str) {
+        let firewall = LinuxTunFirewall::new(&runtime_dir());
+        if !firewall.is_supported() {
+            return;
+        }
+        if firewall.enable(interface_name) {
+            self.shared.emit(SingboxEvent::Log(format!(
+                "[tun] firewall: allowed interface {interface_name}"
+            )));
+        } else {
+            self.shared.emit(SingboxEvent::Log(
+                "[tun] firewall: could not allow the TUN interface; sites may not load".into(),
+            ));
+        }
+    }
+
+    fn release_linux_tun_firewall(&self) {
+        let firewall = LinuxTunFirewall::new(&runtime_dir());
+        if firewall.is_supported() {
+            firewall.disable();
+        }
+    }
+
     // ── validate_config ─────────────────────────────────────────────────────
 
     pub fn validate_config(&self, singbox_path: &str, config: &Value) -> (bool, String) {
@@ -902,6 +926,10 @@ impl SingBoxManager {
                 }
             };
 
+            if tun_mode {
+                self.allow_linux_tun_firewall(&tun_interface_name);
+            }
+
             let mut profile_readiness_failed = false;
             let mut ready = if tun_mode {
                 self.wait_until_tun_ready(&process, &tun_interface_name, 20.0)
@@ -1055,6 +1083,7 @@ impl SingBoxManager {
         };
         if already_stopped {
             self.join_reader(2.0);
+            self.release_linux_tun_firewall();
             return true;
         }
         let process = process.expect("live process handle");
@@ -1116,6 +1145,7 @@ impl SingBoxManager {
         // covers the rare Wintun race, while the probe delayed every hot-swap.
         self.set_starting(false);
         self.join_reader(2.0);
+        self.release_linux_tun_firewall();
         true
     }
 
@@ -1209,7 +1239,11 @@ impl SingBoxManager {
 
     /// No durable device ownership receipt exists for legacy aliases. Wintun
     /// tears down our live adapter with its owned process; never sweep by name.
-    pub fn cleanup_orphaned_tun_adapters(_max_wait: f64, _interface_name: &str) {}
+    pub fn cleanup_orphaned_tun_adapters(_max_wait: f64, _interface_name: &str) {
+        if cfg!(target_os = "linux") {
+            LinuxTunFirewall::new(&runtime_dir()).cleanup_stale();
+        }
+    }
 
     /// A SWD/WINTUN prefix or a non-OK status is not evidence of Lumen ownership.
     #[allow(dead_code)]

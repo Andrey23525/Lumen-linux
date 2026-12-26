@@ -230,7 +230,7 @@ pub fn assets_dir() -> PathBuf {
 }
 
 pub fn app_icon_path() -> PathBuf {
-    assets_dir().join("Lumen.ico")
+    assets_dir().join(if cfg!(windows) { "Lumen.ico" } else { "Lumen.png" })
 }
 
 #[test]

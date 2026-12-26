@@ -3,6 +3,7 @@
 pub mod dpapi;
 pub mod icmp;
 pub mod idle;
+pub mod linux_tun_firewall;
 pub mod inet_settings;
 pub mod network_monitor;
 pub mod network_route_context;
