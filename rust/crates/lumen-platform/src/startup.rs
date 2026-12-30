@@ -5,9 +5,16 @@
 //! legacy rebrand cleanup. The Rust client always ships as a compiled
 //! executable, so the Python `sys.frozen` branches are the live ones.
 
-use std::io;
+#[cfg(target_os = "linux")]
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+#[cfg(windows)]
+use std::io;
+use std::sync::atomic::AtomicBool;
+#[cfg(windows)]
+use std::sync::atomic::Ordering;
+#[cfg(target_os = "linux")]
+use std::time::{Duration, Instant};
 
 #[cfg(windows)]
 use std::collections::HashSet;
@@ -444,14 +451,117 @@ pub fn is_process_elevated() -> bool {
     uid == Some(0) || caps.is_some_and(|caps| caps & (1 << 12) != 0)
 }
 
+/// Result of an elevation launch while the old window is still alive.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AdminRelaunchPhase {
+    /// Authentication helper is running, elevated process has not started.
+    Pending,
+    /// Elevated process started and waits for the single-instance lock.
+    Elevated,
+    /// Elevated process rendered its first window.
+    Ready,
+    /// Launch or authentication failed; old process must stay open.
+    Failed(String),
+}
+
+#[cfg(target_os = "linux")]
+const ADMIN_TOKEN_FLAG: &str = "--admin-relaunch-token";
+#[cfg(target_os = "linux")]
+const ADMIN_ELEVATED_FLAG: &str = "--admin-elevated-marker";
+#[cfg(target_os = "linux")]
+const ADMIN_READY_FLAG: &str = "--admin-ready-marker";
+#[cfg(target_os = "linux")]
+const ADMIN_WAIT_AFTER_ELEVATION: Duration = Duration::from_secs(25);
+
+#[cfg(target_os = "linux")]
+pub struct AdminRelaunch {
+    child: std::process::Child,
+    _temp_dir: tempfile::TempDir,
+    token: String,
+    elevated_marker: PathBuf,
+    ready_marker: PathBuf,
+    elevation_started: Option<Instant>,
+}
+
 #[cfg(windows)]
-pub fn relaunch_as_admin(extra_args: Option<&[String]>) -> bool {
+pub struct AdminRelaunch {
+    ready: bool,
+}
+
+#[cfg(not(any(windows, target_os = "linux")))]
+pub struct AdminRelaunch;
+
+impl AdminRelaunch {
+    #[cfg(target_os = "linux")]
+    pub fn poll(&mut self) -> AdminRelaunchPhase {
+        if marker_contains(&self.ready_marker, &self.token) {
+            return AdminRelaunchPhase::Ready;
+        }
+        let elevated = marker_contains(&self.elevated_marker, &self.token);
+        if elevated && self.elevation_started.is_none() {
+            self.elevation_started = Some(Instant::now());
+        }
+        if elevated
+            && self
+                .elevation_started
+                .is_some_and(|started| started.elapsed() >= ADMIN_WAIT_AFTER_ELEVATION)
+        {
+            let _ = self.child.kill();
+            return AdminRelaunchPhase::Failed(
+                "новый процесс не открыл окно".to_string(),
+            );
+        }
+        match self.child.try_wait() {
+            Ok(Some(status)) if !elevated => {
+                let detail = status
+                    .code()
+                    .map(|code| format!("запрос прав завершился с кодом {code}"))
+                    .unwrap_or_else(|| "запрос прав прерван".to_string());
+                return AdminRelaunchPhase::Failed(detail);
+            }
+            Ok(Some(status)) => {
+                let detail = status
+                    .code()
+                    .map(|code| format!("новый процесс завершился с кодом {code}"))
+                    .unwrap_or_else(|| "новый процесс прерван".to_string());
+                return AdminRelaunchPhase::Failed(detail);
+            }
+            Ok(None) => {}
+            Err(error) => {
+                return AdminRelaunchPhase::Failed(format!(
+                    "не удалось проверить процесс: {error}"
+                ));
+            }
+        }
+        if elevated {
+            AdminRelaunchPhase::Elevated
+        } else {
+            AdminRelaunchPhase::Pending
+        }
+    }
+
+    #[cfg(windows)]
+    pub fn poll(&mut self) -> AdminRelaunchPhase {
+        if std::mem::take(&mut self.ready) {
+            AdminRelaunchPhase::Ready
+        } else {
+            AdminRelaunchPhase::Failed("запуск не подтверждён".to_string())
+        }
+    }
+
+    #[cfg(not(any(windows, target_os = "linux")))]
+    pub fn poll(&mut self) -> AdminRelaunchPhase {
+        AdminRelaunchPhase::Failed("перезапуск от администратора не поддерживается".to_string())
+    }
+}
+
+#[cfg(windows)]
+pub fn relaunch_as_admin(extra_args: Option<&[String]>) -> Result<AdminRelaunch, String> {
     use windows::core::{HSTRING, PCWSTR};
     use windows::Win32::UI::Shell::ShellExecuteW;
     use windows::Win32::UI::WindowsAndMessaging::SHOW_WINDOW_CMD;
 
     let (executable, arguments, working_dir) = admin_launch_command(extra_args);
-    // The Rust client is always the frozen build: show the window normally.
     let file = HSTRING::from(executable.as_os_str());
     let params = HSTRING::from(arguments.as_str());
     let dir = HSTRING::from(working_dir.as_os_str());
@@ -466,43 +576,283 @@ pub fn relaunch_as_admin(extra_args: Option<&[String]>) -> bool {
             SHOW_WINDOW_CMD(1),
         )
     };
-    (result.0 as isize) > 32
+    if (result.0 as isize) > 32 {
+        Ok(AdminRelaunch { ready: true })
+    } else {
+        Err("Windows не разрешила запуск с повышением прав".to_string())
+    }
 }
 
-#[cfg(not(windows))]
-pub fn relaunch_as_admin(extra_args: Option<&[String]>) -> bool {
-    if !cfg!(target_os = "linux") {
-        return false;
+#[cfg(target_os = "linux")]
+pub fn relaunch_as_admin(extra_args: Option<&[String]>) -> Result<AdminRelaunch, String> {
+    if is_process_elevated() {
+        return Err("Lumen уже запущен с повышенными правами".to_string());
     }
-    let Some(executable) = std::env::current_exe().ok() else {
-        return false;
-    };
-    let mut args: Vec<String> = std::env::args()
-        .skip(1)
-        .filter(|arg| !matches!(arg.as_str(), "--tray" | "--relaunch-as-admin" | "--relaunched"))
-        .collect();
-    if let Some(extra) = extra_args {
-        args.extend(extra.iter().cloned());
+    let executable = std::env::current_exe()
+        .map_err(|error| format!("не найден исполняемый файл: {error}"))?;
+    let env_program = trusted_program(["env"])?
+        .ok_or_else(|| "не найдена утилита env".to_string())?;
+    let temp_dir = tempfile::Builder::new()
+        .prefix("lumen-admin-")
+        .tempdir()
+        .map_err(|error| format!("не удалось создать каталог запуска: {error}"))?;
+    let token = uuid::Uuid::new_v4().simple().to_string();
+    let elevated_marker = temp_dir.path().join("elevated");
+    let ready_marker = temp_dir.path().join("ready");
+    let mut args = admin_relaunch_args(extra_args);
+    args.push(OsString::from("--relaunch-as-admin"));
+    args.push(OsString::from(ADMIN_TOKEN_FLAG));
+    args.push(OsString::from(&token));
+    args.push(OsString::from(ADMIN_ELEVATED_FLAG));
+    args.push(elevated_marker.as_os_str().to_os_string());
+    args.push(OsString::from(ADMIN_READY_FLAG));
+    args.push(ready_marker.as_os_str().to_os_string());
+
+    let (helper, passwordless_sudo) = select_linux_helper()?;
+    let command = build_linux_admin_command(
+        &helper,
+        passwordless_sudo,
+        &env_program,
+        &executable,
+        &args,
+        linux_admin_environment(),
+    );
+    let mut command = command;
+    command.stdin(std::process::Stdio::null());
+    let child = command
+        .spawn()
+        .map_err(|_error| format!("не удалось запустить {}", helper.display()))?;
+    Ok(AdminRelaunch {
+        child,
+        _temp_dir: temp_dir,
+        token,
+        elevated_marker,
+        ready_marker,
+        elevation_started: None,
+    })
+}
+
+#[cfg(not(any(windows, target_os = "linux")))]
+pub fn relaunch_as_admin(_extra_args: Option<&[String]>) -> Result<AdminRelaunch, String> {
+    Err("перезапуск от администратора не поддерживается".to_string())
+}
+
+#[cfg(target_os = "linux")]
+fn linux_admin_environment() -> Vec<(OsString, OsString)> {
+    const ALLOWED: [&str; 20] = [
+        "HOME",
+        "PATH",
+        "LANG",
+        "LC_ALL",
+        "LC_CTYPE",
+        "DISPLAY",
+        "WAYLAND_DISPLAY",
+        "WAYLAND_SOCKET",
+        "XAUTHORITY",
+        "XDG_RUNTIME_DIR",
+        "XDG_SESSION_TYPE",
+        "XDG_CURRENT_DESKTOP",
+        "XDG_SESSION_DESKTOP",
+        "DESKTOP_SESSION",
+        "XDG_CONFIG_HOME",
+        "XDG_CONFIG_DIRS",
+        "XDG_DATA_HOME",
+        "XDG_DATA_DIRS",
+        "XDG_CACHE_HOME",
+        "DBUS_SESSION_BUS_ADDRESS",
+    ];
+    ALLOWED
+        .into_iter()
+        .filter_map(|name| {
+            let value = std::env::var_os(name)?;
+            if value.is_empty() {
+                None
+            } else {
+                Some((OsString::from(name), value))
+            }
+        })
+        .collect()
+}
+
+#[cfg(target_os = "linux")]
+fn build_linux_admin_command(
+    helper: &Path,
+    passwordless_sudo: bool,
+    env_program: &Path,
+    executable: &Path,
+    args: &[OsString],
+    environment: Vec<(OsString, OsString)>,
+) -> std::process::Command {
+    let mut command = std::process::Command::new(helper);
+    if passwordless_sudo {
+        command.arg("-n");
     }
-    args.push("--relaunch-as-admin".to_string());
-    let path = std::env::var_os("PATH").unwrap_or_default();
-    for helper in ["pkexec", "sudo"] {
-        let available = std::env::split_paths(&path)
-            .map(|dir| dir.join(helper))
-            .any(|candidate| candidate.is_file());
-        if !available {
+    command.arg(env_program);
+    for (name, value) in environment {
+        let mut assignment = OsString::from(name);
+        assignment.push("=");
+        assignment.push(value);
+        command.arg(assignment);
+    }
+    command.arg(executable).args(args);
+    command
+}
+
+#[cfg(target_os = "linux")]
+fn admin_relaunch_args(extra_args: Option<&[String]>) -> Vec<OsString> {
+    filter_admin_relaunch_args(std::env::args_os().skip(1), extra_args)
+}
+
+#[cfg(target_os = "linux")]
+fn filter_admin_relaunch_args(
+    current: impl IntoIterator<Item = OsString>,
+    extra_args: Option<&[String]>,
+) -> Vec<OsString> {
+    let mut args = Vec::new();
+    let mut skip_value = false;
+    for arg in current {
+        if skip_value {
+            skip_value = false;
             continue;
         }
-        let mut command = std::process::Command::new(helper);
-        if helper == "sudo" {
-            command.arg("-E");
+        let text = arg.to_string_lossy();
+        if matches!(
+            text.as_ref(),
+            "--tray" | "--relaunch-as-admin" | "--relaunched"
+        ) {
+            continue;
         }
-        command.arg(&executable).args(&args);
-        if command.spawn().is_ok() {
-            return true;
+        if matches!(
+            text.as_ref(),
+            ADMIN_TOKEN_FLAG | ADMIN_ELEVATED_FLAG | ADMIN_READY_FLAG
+        ) {
+            skip_value = true;
+            continue;
+        }
+        if text.starts_with("--admin-relaunch-")
+            || text.starts_with("--admin-elevated-marker=")
+            || text.starts_with("--admin-ready-marker=")
+        {
+            continue;
+        }
+        args.push(arg);
+    }
+    if let Some(extra) = extra_args {
+        args.extend(extra.iter().map(OsString::from));
+    }
+    args
+}
+
+#[cfg(target_os = "linux")]
+fn trusted_program<const N: usize>(names: [&str; N]) -> Result<Option<PathBuf>, String> {
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    for name in names {
+        for root in ["/usr/bin", "/bin", "/usr/local/bin"] {
+            let candidate = Path::new(root).join(name);
+            if candidate.is_file() {
+                return Ok(Some(candidate));
+            }
+        }
+        if let Some(candidate) = std::env::split_paths(&path)
+            .map(|dir| dir.join(name))
+            .find(|candidate| candidate.is_file())
+        {
+            return Ok(Some(candidate));
         }
     }
+    Ok(None)
+}
+
+#[cfg(target_os = "linux")]
+fn select_linux_helper() -> Result<(PathBuf, bool), String> {
+    let sudo = trusted_program(["sudo"])?;
+    if let Some(sudo) = &sudo {
+        let accepted = std::process::Command::new(sudo)
+            .args(["-n", "true"])
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+            .is_ok_and(|status| status.success());
+        if accepted {
+            return Ok((sudo.clone(), true));
+        }
+    }
+    if let Some(pkexec) = trusted_program(["pkexec"])? {
+        return Ok((pkexec, false));
+    }
+    if let Some(sudo) = sudo {
+        return Ok((sudo, true));
+    }
+    Err("не найден pkexec или sudo".to_string())
+}
+
+#[cfg(target_os = "linux")]
+fn valid_admin_token(token: &str) -> bool {
+    token.len() == 32 && token.bytes().all(|byte| byte.is_ascii_hexdigit())
+}
+
+#[cfg(target_os = "linux")]
+fn arg_after<'a>(args: &'a [OsString], flag: &str) -> Option<&'a OsString> {
+    args.iter()
+        .position(|arg| arg == flag)
+        .and_then(|index| args.get(index + 1))
+}
+
+#[cfg(target_os = "linux")]
+fn write_admin_marker(marker_flag: &str) {
+    if !is_process_elevated() {
+        return;
+    }
+    use std::io::Write;
+    let args: Vec<OsString> = std::env::args_os().skip(1).collect();
+    let Some(token) = arg_after(&args, ADMIN_TOKEN_FLAG)
+        .and_then(|value| value.to_str())
+        .filter(|value| valid_admin_token(value))
+    else {
+        return;
+    };
+    let Some(path) = arg_after(&args, marker_flag).map(PathBuf::from) else {
+        return;
+    };
+    let Ok(mut file) = std::fs::File::create_new(&path) else {
+        return;
+    };
+    let _ = file.write_all(token.as_bytes());
+}
+
+#[cfg(target_os = "linux")]
+pub fn announce_admin_relaunch_started() {
+    write_admin_marker(ADMIN_ELEVATED_FLAG);
+}
+
+#[cfg(not(target_os = "linux"))]
+pub fn announce_admin_relaunch_started() {}
+
+#[cfg(target_os = "linux")]
+pub fn announce_admin_relaunch_ready() {
+    write_admin_marker(ADMIN_READY_FLAG);
+}
+
+#[cfg(not(target_os = "linux"))]
+pub fn announce_admin_relaunch_ready() {}
+
+#[cfg(target_os = "linux")]
+pub fn admin_relaunch_requested() -> bool {
+    std::env::args_os()
+        .skip(1)
+        .any(|arg| arg == "--relaunch-as-admin")
+}
+
+#[cfg(not(target_os = "linux"))]
+pub fn admin_relaunch_requested() -> bool {
     false
+}
+
+#[cfg(target_os = "linux")]
+fn marker_contains(path: &Path, token: &str) -> bool {
+    std::fs::read_to_string(path)
+        .is_ok_and(|contents| contents == token)
 }
 
 #[cfg(windows)]
@@ -1205,6 +1555,161 @@ mod tests {
         let bytes = utf16_bom_bytes("<Task/>");
         assert_eq!(&bytes[..2], &[0xFF, 0xFE]);
         assert_eq!(bytes.len(), 2 + "<Task/>".encode_utf16().count() * 2);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn linux_admin_command_preserves_session_environment() {
+        let args = vec![OsString::from("--relaunch-as-admin")];
+        let command = build_linux_admin_command(
+            Path::new("/usr/bin/sudo"),
+            true,
+            Path::new("/usr/bin/env"),
+            Path::new("/usr/lib/lumen/Lumen"),
+            &args,
+            vec![
+                (OsString::from("HOME"), OsString::from("/home/user")),
+                (OsString::from("DISPLAY"), OsString::from(":0")),
+                (
+                    OsString::from("WAYLAND_DISPLAY"),
+                    OsString::from("wayland-1"),
+                ),
+                (
+                    OsString::from("XDG_RUNTIME_DIR"),
+                    OsString::from("/run/user/1000"),
+                ),
+            ],
+        );
+        assert_eq!(command.get_program(), "/usr/bin/sudo");
+        let args: Vec<String> = command
+            .get_args()
+            .map(|arg| arg.to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(
+            args,
+            vec![
+                "-n",
+                "/usr/bin/env",
+                "HOME=/home/user",
+                "DISPLAY=:0",
+                "WAYLAND_DISPLAY=wayland-1",
+                "XDG_RUNTIME_DIR=/run/user/1000",
+                "/usr/lib/lumen/Lumen",
+                "--relaunch-as-admin",
+            ]
+        );
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn linux_admin_command_uses_pkexec_without_sudo_flag() {
+        let args = vec![OsString::from("--relaunch-as-admin")];
+        let command = build_linux_admin_command(
+            Path::new("/usr/bin/pkexec"),
+            false,
+            Path::new("/usr/bin/env"),
+            Path::new("/usr/lib/lumen/Lumen"),
+            &args,
+            Vec::new(),
+        );
+        let args: Vec<String> = command
+            .get_args()
+            .map(|arg| arg.to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(
+            args,
+            vec![
+                "/usr/bin/env",
+                "/usr/lib/lumen/Lumen",
+                "--relaunch-as-admin",
+            ]
+        );
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn admin_relaunch_args_drop_tray_and_previous_markers() {
+        let current = [
+            "--tray",
+            "--relaunch-as-admin",
+            "--relaunched",
+            "--admin-relaunch-token",
+            "old-token",
+            "--admin-elevated-marker",
+            "/tmp/old-elevated",
+            "--admin-ready-marker=/tmp/old-ready",
+            "--keep",
+            "value",
+        ]
+        .into_iter()
+        .map(OsString::from);
+        let extra = vec!["--extra=1".to_string()];
+        let filtered = filter_admin_relaunch_args(current, Some(&extra));
+        let filtered: Vec<String> = filtered
+            .into_iter()
+            .map(|arg| arg.to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(filtered, vec!["--keep", "value", "--extra=1"]);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn admin_markers_require_exact_token_and_elevated_phase() {
+        let temp = tempfile::tempdir().unwrap();
+        let token = "0123456789abcdef0123456789abcdef".to_string();
+        let elevated = temp.path().join("elevated");
+        let ready = temp.path().join("ready");
+        let child = std::process::Command::new("sleep")
+            .arg("5")
+            .spawn()
+            .unwrap();
+        let mut relaunch = AdminRelaunch {
+            child,
+            _temp_dir: temp,
+            token: token.clone(),
+            elevated_marker: elevated.clone(),
+            ready_marker: ready.clone(),
+            elevation_started: None,
+        };
+        assert_eq!(relaunch.poll(), AdminRelaunchPhase::Pending);
+        std::fs::write(&elevated, "wrong").unwrap();
+        assert_eq!(relaunch.poll(), AdminRelaunchPhase::Pending);
+        std::fs::write(&elevated, &token).unwrap();
+        assert_eq!(relaunch.poll(), AdminRelaunchPhase::Elevated);
+        std::fs::write(&ready, &token).unwrap();
+        assert_eq!(relaunch.poll(), AdminRelaunchPhase::Ready);
+        let _ = relaunch.child.kill();
+        let _ = relaunch.child.wait();
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn admin_relaunch_fails_when_helper_exits_before_marker() {
+        let temp = tempfile::tempdir().unwrap();
+        let token = "0123456789abcdef0123456789abcdef".to_string();
+        let elevated = temp.path().join("elevated");
+        let ready = temp.path().join("ready");
+        let child = std::process::Command::new("false").spawn().unwrap();
+        let mut relaunch = AdminRelaunch {
+            child,
+            _temp_dir: temp,
+            token,
+            elevated_marker: elevated,
+            ready_marker: ready,
+            elevation_started: None,
+        };
+        let deadline = Instant::now() + Duration::from_secs(2);
+        loop {
+            match relaunch.poll() {
+                AdminRelaunchPhase::Pending if Instant::now() < deadline => {
+                    std::thread::sleep(Duration::from_millis(10));
+                }
+                phase => {
+                    assert!(matches!(phase, AdminRelaunchPhase::Failed(_)));
+                    break;
+                }
+            }
+        }
     }
 
     #[cfg(windows)]

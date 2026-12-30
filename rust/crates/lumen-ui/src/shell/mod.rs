@@ -50,7 +50,10 @@ use lumen_app::single_instance::{ActivationReceiver, InstanceActivation, Launch,
 use lumen_domain::constants::APP_NAME;
 use lumen_domain::i18n::tr;
 use lumen_platform::power_reconnect::WM_ENDSESSION;
-use lumen_platform::startup::{is_process_elevated, relaunch_as_admin};
+use lumen_platform::startup::{
+    AdminRelaunch, AdminRelaunchPhase, admin_relaunch_requested, announce_admin_relaunch_ready,
+    announce_admin_relaunch_started, is_process_elevated, relaunch_as_admin,
+};
 
 use crate::view_models::{AppBridge, app_bridge::UiEvent};
 
@@ -118,6 +121,12 @@ fn force_x11_for_tray() -> bool {
             .any(|name| std::env::var_os(name).is_some_and(|value| !value.is_empty()))
 }
 
+#[cfg(target_os = "linux")]
+fn force_x11_for_elevated() -> bool {
+    is_process_elevated()
+        && std::env::var_os("DISPLAY").is_some_and(|value| !value.is_empty())
+}
+
 fn should_close_to_tray(enabled: bool, tray_available: bool, quitting: bool) -> bool {
     enabled && tray_available && !quitting
 }
@@ -172,6 +181,7 @@ pub fn run() -> i32 {
     win_native::set_app_user_model_id();
     #[cfg(target_os = "linux")]
     desktop_entry::ensure();
+    announce_admin_relaunch_started();
 
     let launch_arguments: Vec<String> = std::env::args().collect();
 
@@ -310,7 +320,7 @@ pub fn run() -> i32 {
         ..Default::default()
     };
     #[cfg(target_os = "linux")]
-    if force_x11_for_tray() {
+    if force_x11_for_tray() || force_x11_for_elevated() {
         native_options.event_loop_builder = Some(Box::new(|builder| {
             use winit::platform::x11::EventLoopBuilderExtX11 as _;
             builder.with_x11();
@@ -365,6 +375,9 @@ pub struct ShellApp {
     start_in_tray: bool,
     first_frame_done: bool,
     pending_update_ack: Option<(u64, String)>,
+    admin_ready_frame: Option<u64>,
+    admin_relaunch: Option<AdminRelaunch>,
+    admin_relaunch_lock_released: bool,
     deferred_fallback_deadline: Option<Instant>,
     system_dark: bool,
     system_dark_refresh_at: Instant,
@@ -439,6 +452,9 @@ impl ShellApp {
             start_in_tray,
             first_frame_done: false,
             pending_update_ack: None,
+            admin_ready_frame: None,
+            admin_relaunch: None,
+            admin_relaunch_lock_released: false,
             deferred_fallback_deadline: None,
             system_dark: false,
             system_dark_refresh_at: Instant::now(),
@@ -683,31 +699,61 @@ impl ShellApp {
         }
     }
 
-    /// `_on_admin_relaunch`: save, release the single-instance mutex, launch
-    /// elevated; on failure show the toast and re-acquire the listener.
-    fn restart_admin(&mut self, ctx: &egui::Context) {
-        if is_process_elevated() {
+    /// Save, start elevation, and wait for the elevated window before closing.
+    fn restart_admin(&mut self, _ctx: &egui::Context) {
+        if is_process_elevated() || self.admin_relaunch.is_some() {
             return;
         }
         self.bridge.save_state();
-        // Close the single-instance server so the new process can take the
-        // mutex (Python: server.close()).
-        self.close_activations();
-        if !relaunch_as_admin(None) {
-            let message = "\u{041D}\u{0435} \u{0443}\u{0434}\u{0430}\u{043B}\u{043E}\u{0441}\u{044C} \u{043F}\u{0435}\u{0440}\u{0435}\u{0437}\u{0430}\u{043F}\u{0443}\u{0441}\u{0442}\u{0438}\u{0442}\u{044C} Lumen \u{043E}\u{0442} \u{0438}\u{043C}\u{0435}\u{043D}\u{0438} \u{0430}\u{0434}\u{043C}\u{0438}\u{043D}\u{0438}\u{0441}\u{0442}\u{0440}\u{0430}\u{0442}\u{043E}\u{0440}\u{0430}";
-            self.toasts.show(message, "error", "", "");
-            toast::show_toast(APP_NAME, message, toast::AUMID);
-            // The primary keeps running: the activation thread stays on the
-            // released flag being cleared (QLocalServer.listen retry).
-            let arguments = std::env::args().take(1).collect::<Vec<_>>();
-            if let Launch::Primary { activations, .. } =
-                self.instance_runtime.block_on(launch(&arguments))
-            {
-                self.activations = Some(activations);
+        match relaunch_as_admin(None) {
+            Ok(relaunch) => self.admin_relaunch = Some(relaunch),
+            Err(detail) => self.show_admin_relaunch_error(&detail),
+        }
+    }
+
+    fn show_admin_relaunch_error(&mut self, detail: &str) {
+        let message = format!(
+            "Не удалось перезапустить Lumen от имени администратора: {detail}"
+        );
+        self.toasts.show(&message, "error", "", "");
+        toast::show_toast(APP_NAME, &message, toast::AUMID);
+    }
+
+    fn restore_activation_listener(&mut self) {
+        let arguments = std::env::args().take(1).collect::<Vec<_>>();
+        if let Launch::Primary { activations, .. } =
+            self.instance_runtime.block_on(launch(&arguments))
+        {
+            self.activations = Some(activations);
+        }
+    }
+
+    fn poll_admin_relaunch(&mut self, ctx: &egui::Context) {
+        let Some(relaunch) = self.admin_relaunch.as_mut() else {
+            return;
+        };
+        let phase = relaunch.poll();
+        match phase {
+            AdminRelaunchPhase::Pending => {}
+            AdminRelaunchPhase::Elevated => {
+                if !self.admin_relaunch_lock_released {
+                    self.close_activations();
+                    self.admin_relaunch_lock_released = true;
+                }
             }
-        } else {
-            self.bridge.prepare_quit();
-            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            AdminRelaunchPhase::Ready => {
+                self.admin_relaunch = None;
+                self.admin_relaunch_lock_released = false;
+                self.bridge.prepare_quit();
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            }
+            AdminRelaunchPhase::Failed(detail) => {
+                self.admin_relaunch = None;
+                if std::mem::take(&mut self.admin_relaunch_lock_released) {
+                    self.restore_activation_listener();
+                }
+                self.show_admin_relaunch_error(&detail);
+            }
         }
     }
 
@@ -759,6 +805,9 @@ impl ShellApp {
         if let Some(name) = update_ready_name(&std::env::args().collect::<Vec<_>>()) {
             self.pending_update_ack = Some((ctx.cumulative_frame_nr(), name));
             ctx.request_repaint();
+        }
+        if admin_relaunch_requested() {
+            self.admin_ready_frame = Some(ctx.cumulative_frame_nr());
         }
     }
 
@@ -1732,6 +1781,7 @@ impl eframe::App for ShellApp {
         // 3. Single-instance activations + power events.
         self.pump_activations();
         self.pump_power_events();
+        self.poll_admin_relaunch(ctx);
 
         // 4. Reveal state machine + fallback.
         if let Some(deadline) = self.reveal_fallback_at {
@@ -1841,6 +1891,13 @@ impl eframe::App for ShellApp {
             confirm_update_ready(&name);
             #[cfg(not(windows))]
             let _ = name;
+        }
+        if self
+            .admin_ready_frame
+            .take_if(|first| ctx.cumulative_frame_nr() > *first)
+            .is_some()
+        {
+            announce_admin_relaunch_ready();
         }
     }
 

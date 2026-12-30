@@ -10,6 +10,7 @@ use std::io;
 use std::path::PathBuf;
 use std::time::Duration;
 
+use std::os::unix::fs::PermissionsExt;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{UnixListener, UnixStream};
 use tokio::sync::mpsc;
@@ -173,9 +174,13 @@ pub async fn acquire_or_forward(
         else {
             return InstanceLaunch::Unavailable;
         };
+        // The elevated relaunch runs as root in the same user runtime
+        // directory. Keep the lock usable by the original user afterwards.
+        let _ = fs::set_permissions(&lock_path, fs::Permissions::from_mode(0o666));
         if lock.try_lock().is_ok() {
             let _ = fs::remove_file(&socket_path);
             if let Ok(listener) = UnixListener::bind(&socket_path) {
+                let _ = fs::set_permissions(&socket_path, fs::Permissions::from_mode(0o666));
                 let (messages, task) = serve(listener, max_message_bytes);
                 return InstanceLaunch::Primary(PrimaryInstance {
                     messages,
