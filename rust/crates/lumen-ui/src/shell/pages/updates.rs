@@ -193,7 +193,7 @@ const COMPONENTS: [Component; 4] = [
         key: "xray",
         version_key: "xrayVersion",
         title: "Ядро Xray",
-        idle: "Проверьте обновления Xray-core. Sing-box обновляется вместе с Lumen.",
+        idle: "Проверьте наличие новой версии ядра Xray-core от разработчиков.",
         check: "Проверить обновления Xray",
         install: "Обновить Xray core",
     },
@@ -281,15 +281,26 @@ impl UpdatesPage {
                     RichText::new(tr("Обновления", &[])).font(semibold(theme.font_title as f32)),
                 );
                 self.render_app(ui, theme, bridge);
-                self.render_core_component(
-                    ui,
-                    theme,
-                    bridge,
-                    &self.components[0],
-                    &self.components[1],
-                );
+                // Linux packages do not bundle sing-box: the core is installed
+                // through the updater, so each core needs its own controls.
+                #[cfg(target_os = "linux")]
                 for (component, update) in COMPONENTS.iter().zip(&self.components) {
-                    if component.key != "xray" && component.key != "singbox" {
+                    render_component(ui, theme, bridge, component, update);
+                }
+                // Windows ships a Lumen-tagged sing-box with the installer;
+                // it is updated together with the application.
+                #[cfg(not(target_os = "linux"))]
+                {
+                    self.render_core_component(
+                        ui,
+                        theme,
+                        bridge,
+                        &self.components[0],
+                        &self.components[1],
+                    );
+                    for (component, update) in
+                        COMPONENTS.iter().zip(&self.components).skip(2)
+                    {
                         render_component(ui, theme, bridge, component, update);
                     }
                 }
@@ -444,7 +455,9 @@ fn render_component(
             }
         } else if component.key == "singbox" {
             version(ui, theme, "Версия:", &update.version);
-            return;
+            if !cfg!(target_os = "linux") {
+                return;
+            }
         }
         let message = match state.phase {
             Phase::Idle => tr(component.idle, &[]),
