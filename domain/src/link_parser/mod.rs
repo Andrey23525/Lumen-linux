@@ -75,6 +75,11 @@ pub fn parse_links_text(
             Err(exc) => return Ok((Vec::new(), vec![exc.message])),
         }
     }
+    if stripped.starts_with('{')
+        && let Some(result) = crate::protected_profile::try_parse_lumen_bundle(&stripped)
+    {
+        return result.map(|nodes| (nodes, Vec::new())).map_err(LinkParseError::new);
+    }
     if stripped.starts_with('{') || stripped.starts_with('[') || stripped.starts_with('"') {
         match json_import::parse_json_nodes_text(&stripped) {
             Ok(result) => return Ok(result),

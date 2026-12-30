@@ -45,7 +45,7 @@ use std::path::PathBuf;
 use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
 
-use egui::{Align2, Color32, CornerRadius, FontId, Rect, Sense, Vec2};
+use egui::{Align2, Color32, CornerRadius, FontId, Rect, RichText, Sense, Vec2};
 use lumen_app::single_instance::{ActivationReceiver, InstanceActivation, Launch, launch};
 use lumen_domain::constants::APP_NAME;
 use lumen_domain::i18n::tr;
@@ -80,11 +80,46 @@ const START_DEFERRED_FALLBACK: Duration = Duration::from_millis(750);
 const SYSTEM_SCHEME_REFRESH: Duration = Duration::from_millis(500);
 /// Activation-stop poll interval for the forwarding thread.
 
-/// `QSystemTrayIcon.isSystemTrayAvailable() or sys.platform == "win32"` — on
-/// Windows the tray is always assumed available; other platforms report the
-/// conservative default.
+/// Tray hiding is reliable on Windows and on KDE/GNOME through X11. Winit
+/// cannot unmap a Wayland surface, so KDE/GNOME Wayland sessions with
+/// XWayland use the X11 backend; other Linux desktops start and close normally.
 pub fn tray_available() -> bool {
-    true
+    #[cfg(windows)]
+    {
+        true
+    }
+    #[cfg(not(windows))]
+    {
+        let desktops = ["XDG_CURRENT_DESKTOP", "XDG_SESSION_DESKTOP", "DESKTOP_SESSION"]
+            .into_iter()
+            .filter_map(|name| std::env::var(name).ok())
+            .collect::<Vec<_>>()
+            .join(":");
+        desktop_supports_tray_hiding(&desktops)
+            && std::env::var_os("DISPLAY").is_some_and(|value| !value.is_empty())
+    }
+}
+
+fn desktop_supports_tray_hiding(desktops: &str) -> bool {
+    desktops.split([':', ';', ',']).any(|part| {
+        let part = part.trim().to_ascii_lowercase();
+        part == "kde"
+            || part.starts_with("kde ")
+            || part == "gnome"
+            || part.starts_with("gnome ")
+    })
+}
+
+#[cfg(target_os = "linux")]
+fn force_x11_for_tray() -> bool {
+    tray_available()
+        && ["WAYLAND_DISPLAY", "WAYLAND_SOCKET"]
+            .into_iter()
+            .any(|name| std::env::var_os(name).is_some_and(|value| !value.is_empty()))
+}
+
+fn should_close_to_tray(enabled: bool, tray_available: bool, quitting: bool) -> bool {
+    enabled && tray_available && !quitting
 }
 
 // ── Entry point ──────────────────────────────────────────────────────────
@@ -162,6 +197,8 @@ pub fn run() -> i32 {
                 return 1;
             }
         };
+    let tray_supported = tray_available();
+    let start_in_tray = start_in_tray && tray_supported;
 
     let mut declined = false;
     if let Err(error) = lumen_domain::constants::prepare_data_dir_with(|| {
@@ -201,8 +238,7 @@ pub fn run() -> i32 {
     // reader schedulable so the running VPN does not depend on a stalled UI.
     lumen_platform::runtime_priority::prioritize_lumen_ui();
 
-    let tray_available = tray_available();
-    bridge.set_tray_available(tray_available);
+    bridge.set_tray_available(tray_supported);
 
     // Windows power events filter: a hidden top-level window replays
     // WM_POWERBROADCAST / WM_QUERYENDSESSION / WM_ENDSESSION into the shell
@@ -267,14 +303,22 @@ pub fn run() -> i32 {
         start_in_tray,
     );
     let mut app = Some(app);
+    let mut native_options = eframe::NativeOptions {
+        viewport,
+        // Qt paints flat fills; dithering would add visible noise to them.
+        dithering: false,
+        ..Default::default()
+    };
+    #[cfg(target_os = "linux")]
+    if force_x11_for_tray() {
+        native_options.event_loop_builder = Some(Box::new(|builder| {
+            use winit::platform::x11::EventLoopBuilderExtX11 as _;
+            builder.with_x11();
+        }));
+    }
     let result = eframe::run_native(
         APP_NAME,
-        eframe::NativeOptions {
-            viewport,
-            // Qt paints flat fills; dithering would add visible noise to them.
-            dithering: false,
-            ..Default::default()
-        },
+        native_options,
         Box::new(move |cc| {
             let mut app = app.take().expect("app creator called once");
             app.on_created(cc);
@@ -327,6 +371,7 @@ pub struct ShellApp {
     installed_font_family: Option<String>,
     wheel: wheel::WheelGlide,
     conflict_dialog: Option<ConflictDialog>,
+    import_password: String,
     lock_password: String,
     lock_error_visible: bool,
     was_locked: bool,
@@ -400,6 +445,7 @@ impl ShellApp {
             installed_font_family: None,
             wheel: wheel::WheelGlide::default(),
             conflict_dialog: None,
+            import_password: String::new(),
             lock_password: String::new(),
             lock_error_visible: false,
             was_locked: false,
@@ -558,6 +604,9 @@ impl ShellApp {
 
     /// Tray creation (`QmlTray(app, window, bridge, show_window=...)`).
     fn ensure_tray(&mut self) {
+        if !self.bridge.tray_available() {
+            return;
+        }
         if self.tray.is_none() {
             match TrayController::new() {
                 Ok(controller) => self.tray = Some(controller),
@@ -1559,6 +1608,58 @@ impl ShellApp {
             _ => {}
         }
     }
+
+    fn paint_import_password_dialog(&mut self, ctx: &egui::Context, theme: &theme::Theme) {
+        let Some(prompt) = self.bridge.pending_protected_import().cloned() else {
+            return;
+        };
+        use fluent_dialog::{DialogAction, FluentDialog};
+        let action = FluentDialog::new(
+            "protected-profile-password",
+            tr("Импорт защищённого профиля", &[]),
+            460.0,
+        )
+        .ok(tr("Импортировать", &[]))
+        .ok_enabled(!self.import_password.is_empty())
+        .show(ctx, theme, |ui| {
+            ui.label(
+                RichText::new(tr("Файл: {name}", &[("name", &prompt.file_name)]))
+                    .size(theme.font_normal as f32),
+            );
+            ui.add_space(8.0);
+            ui.label(
+                RichText::new(tr("Введите пароль профиля", &[]))
+                    .size(theme.font_small as f32)
+                    .color(theme.text_muted),
+            );
+            ui.add_space(4.0);
+            ui.add(
+                egui::TextEdit::singleline(&mut self.import_password)
+                    .password(true)
+                    .hint_text(tr("Пароль профиля", &[]))
+                    .desired_width(ui.available_width()),
+            );
+            if !prompt.error.is_empty() {
+                ui.add_space(6.0);
+                ui.colored_label(theme.danger, prompt.error);
+            }
+        });
+        match action {
+            DialogAction::Accept => {
+                if self
+                    .bridge
+                    .submit_pending_protected_import_password(&self.import_password)
+                {
+                    self.import_password.clear();
+                }
+            }
+            DialogAction::Reject => {
+                self.import_password.clear();
+                self.bridge.cancel_pending_protected_import();
+            }
+            _ => {}
+        }
+    }
 }
 
 /// Supported extensions for the native paths supplied by file drop and clipboard.
@@ -1566,7 +1667,7 @@ pub fn has_supported_config_drop(path: &std::path::Path) -> bool {
     path.extension()
         .and_then(|extension| extension.to_str())
         .is_some_and(|extension| {
-            ["conf", "ovpn", "txt", "json", "yaml", "yml"]
+            ["conf", "ovpn", "txt", "json", "yaml", "yml", "lumen"]
                 .iter()
                 .any(|supported| extension.eq_ignore_ascii_case(supported))
         })
@@ -1652,13 +1753,19 @@ impl eframe::App for ShellApp {
         // 6. Close-to-tray behavior (Main.qml onClosing).
         let close_requested = ctx.input(|input| input.viewport().close_requested());
         if close_requested {
-            if self.bridge.tray_available() && !self.bridge.quitting() {
+            if should_close_to_tray(
+                self.bridge.settings().minimize_to_tray_on_close,
+                self.bridge.tray_available(),
+                self.bridge.quitting(),
+            ) {
                 ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
                 ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
                 if let Some(tray) = self.tray.as_mut() {
                     tray.notify_hidden();
                 }
                 self.bridge.notify_hidden_to_tray();
+            } else if !self.bridge.quitting() {
+                self.bridge.prepare_quit();
             }
             // `App.quitting` paths (tray Exit, admin relaunch success) post
             // ViewportCommand::Close directly.
@@ -1721,6 +1828,7 @@ impl eframe::App for ShellApp {
             ctx.data_mut(|data| data.insert_temp(egui::Id::unique(CHROME_SETTLE), now));
         }
         self.paint_conflict_dialog(ctx, &theme);
+        self.paint_import_password_dialog(ctx, &theme);
         self.paint_lock_overlay(ctx, &theme);
         if let Some(action_id) = self.toasts.render(ctx, &theme) {
             self.bridge.run_toast_action(&action_id);
@@ -1825,10 +1933,26 @@ mod tests {
         assert!(has_supported_config_drop(p("C:/configs/сервер #1.JSON")));
         assert!(has_supported_config_drop(p("C:/configs/import.yaml")));
         assert!(has_supported_config_drop(p("C:/configs/import.yml")));
+        assert!(has_supported_config_drop(p("C:/configs/profile.lumen")));
         assert!(has_supported_config_drop(p("C:/configs #1/a.json")));
         assert!(!has_supported_config_drop(p("C:/configs/a.json#draft")));
         assert!(!has_supported_config_drop(p("C:/configs/image.png")));
         assert!(!has_supported_config_drop(p("C:/configs/")));
+    }
+
+    #[test]
+    fn tray_hiding_is_limited_to_windows_kde_and_gnome() {
+        assert!(desktop_supports_tray_hiding("KDE"));
+        assert!(desktop_supports_tray_hiding("ubuntu:GNOME"));
+        assert!(desktop_supports_tray_hiding("GNOME"));
+        assert!(!desktop_supports_tray_hiding("XFCE"));
+        assert!(!desktop_supports_tray_hiding("sway"));
+        assert!(!desktop_supports_tray_hiding(""));
+
+        assert!(should_close_to_tray(true, true, false));
+        assert!(!should_close_to_tray(false, true, false));
+        assert!(!should_close_to_tray(true, false, false));
+        assert!(!should_close_to_tray(true, true, true));
     }
 
     /// test_single_instance_activation.test_unavailable_primary_displays_actionable_message

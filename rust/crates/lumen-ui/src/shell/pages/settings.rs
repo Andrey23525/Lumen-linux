@@ -1989,16 +1989,17 @@ fn startup(ui: &mut Ui, theme: &Theme, bridge: &mut AppBridge, s: &AppSettings, 
             theme,
             "\u{e7e8}",
             "Запускать при входе",
-            "Автозапуск вместе с Windows",
+            "Автозапуск вместе с системой",
             |ui| {
                 switch_setting(ui, theme, s.launch_on_startup, true, |value| {
                     bridge.set_launch_on_startup(value)
                 });
             },
         );
+        let tray_available = bridge.tray_available();
         // `enabled: App.launchOnStartup; opacity: enabled ? 1.0 : 0.55`.
         ui.scope(|ui| {
-            if !s.launch_on_startup {
+            if !s.launch_on_startup || !tray_available {
                 ui.multiply_opacity(0.55);
             }
             setting_row(
@@ -2006,18 +2007,38 @@ fn startup(ui: &mut Ui, theme: &Theme, bridge: &mut AppBridge, s: &AppSettings, 
                 theme,
                 "\u{e7e8}",
                 "Запускать автозапуск в трей",
-                "При входе в Windows не показывать окно, только иконку в трее",
+                "При входе не показывать окно, только иконку в трее",
                 |ui| {
                     switch_setting(
                         ui,
                         theme,
                         s.launch_in_tray_on_startup,
-                        s.launch_on_startup,
+                        s.launch_on_startup && tray_available,
                         |value| bridge.set_launch_in_tray_on_startup(value),
                     );
                 },
             );
         });
+        setting_row(
+            ui,
+            theme,
+            "\u{e91c}",
+            "Сворачивать в трей при закрытии",
+            if tray_available {
+                "Закрытие окна оставляет Lumen в трее; выключите для полного выхода"
+            } else {
+                "Доступно в Windows, KDE и GNOME"
+            },
+            |ui| {
+                switch_setting(
+                    ui,
+                    theme,
+                    s.minimize_to_tray_on_close,
+                    tray_available,
+                    |value| bridge.set_minimize_to_tray_on_close(value),
+                );
+            },
+        );
         setting_row(
             ui,
             theme,

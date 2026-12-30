@@ -40,6 +40,9 @@ use lumen_domain::i18n::{
     active_catalog, active_map, available_languages, language_name, set_language, tr, translate_dynamic,
 };
 use lumen_domain::models::{AppSettings, Node, RoutingSettings, normalize_core_preference};
+use lumen_domain::protected_profile::{
+    ProtectedProfileError, decode_lumen_profile, inspect_lumen_profile,
+};
 use lumen_domain::process_presets::PROCESS_PRESETS;
 use lumen_domain::release_notes::{LEGACY_PROFILE_VERSION, is_upgrade, notes_between, version_key};
 use lumen_domain::routing_presets::{
@@ -181,6 +184,13 @@ pub struct MetricsSnapshot {
     pub health_reason: String,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PendingProtectedImport {
+    path: PathBuf,
+    pub file_name: String,
+    pub error: String,
+}
+
 /// Python `_zapret_binding_choices` rows.
 #[derive(Debug, Clone)]
 pub struct ZapretBindingRow {
@@ -284,6 +294,7 @@ pub struct AppBridge {
     sub_importing: bool,
     sub_import_status: String,
     pending_regional_preset: String,
+    pending_protected_imports: VecDeque<PendingProtectedImport>,
     settings_cached: AppSettings,
     node_groups_cached: Vec<String>,
     manual_groups_cached: Vec<String>,
@@ -801,6 +812,7 @@ impl AppBridge {
             sub_importing: false,
             sub_import_status: String::new(),
             pending_regional_preset: String::new(),
+            pending_protected_imports: VecDeque::new(),
             settings_cached: AppSettings::default(),
             node_groups_cached: Vec::new(),
             manual_groups_cached: Vec::new(),
@@ -3136,6 +3148,10 @@ impl AppBridge {
         self.update_settings_field(|settings| settings.launch_in_tray_on_startup = enabled);
     }
 
+    pub fn set_minimize_to_tray_on_close(&mut self, enabled: bool) {
+        self.update_settings_field(|settings| settings.minimize_to_tray_on_close = enabled);
+    }
+
     /// Python `setBlockVpnConflicts`.
     pub fn set_block_vpn_conflicts(&mut self, enabled: bool) {
         self.update_settings_field(|settings| settings.block_vpn_conflicts = enabled);
@@ -5052,6 +5068,130 @@ impl AppBridge {
             );
             return;
         }
+        let mut sources: Vec<(String, String)> = Vec::new();
+        let mut errors: Vec<String> = Vec::new();
+        let mut queued = 0usize;
+        for path in &valid {
+            let name = path
+                .file_name()
+                .map(|name| name.to_string_lossy().to_string())
+                .unwrap_or_default();
+            if path
+                .metadata()
+                .ok()
+                .is_some_and(|metadata| metadata.len() > lumen_domain::link_parser::MAX_IMPORT_BYTES as u64)
+            {
+                errors.push(format!("{name}: {}", Self::protected_import_error(&ProtectedProfileError::TooLarge)));
+                continue;
+            }
+            let text = std::fs::read_to_string(path).ok();
+            match text.as_deref().and_then(inspect_lumen_profile) {
+                Some(Ok((_, lumen_domain::protected_profile::ProfileDelivery::Password))) => {
+                    self.pending_protected_imports.push_back(PendingProtectedImport {
+                        path: path.clone(),
+                        file_name: name,
+                        error: String::new(),
+                    });
+                    queued += 1;
+                }
+                Some(Ok(_)) => match decode_lumen_profile(text.as_deref().unwrap_or_default(), None) {
+                    Ok(profile) => sources.push((name, profile.config)),
+                    Err(error) => errors.push(format!("{name}: {}", Self::protected_import_error(&error))),
+                },
+                Some(Err(error)) => {
+                    errors.push(format!("{name}: {}", Self::protected_import_error(&error)));
+                }
+                None => sources.push((name, path.to_string_lossy().to_string())),
+            }
+        }
+        let (total_added, import_errors) = self.import_plain_sources(&sources);
+        errors.extend(import_errors);
+        if total_added > 0 {
+            self.notify(
+                "success",
+                &tr(
+                    "Импортировано серверов: {count}",
+                    &[("count", &total_added.to_string())],
+                ),
+            );
+        }
+        if invalid_count > 0 {
+            errors.push(tr(
+                "Пропущено неподдерживаемых файлов: {count}",
+                &[("count", &invalid_count.to_string())],
+            ));
+        }
+        if !errors.is_empty() {
+            self.notify("warning", &join_messages(&errors, 3));
+        }
+        if total_added == 0 && errors.is_empty() && queued == 0 {
+            self.notify("warning", &tr("Новых серверов не импортировано", &[]));
+        }
+    }
+
+    pub fn pending_protected_import(&self) -> Option<&PendingProtectedImport> {
+        self.pending_protected_imports.front()
+    }
+
+    pub fn cancel_pending_protected_import(&mut self) {
+        self.pending_protected_imports.clear();
+    }
+
+    /// Returns true when the pending dialog can close. A wrong password keeps
+    /// the same file at the front so the user can correct the input.
+    pub fn submit_pending_protected_import_password(&mut self, password: &str) -> bool {
+        let Some(job) = self.pending_protected_imports.front() else {
+            return true;
+        };
+        let path = job.path.clone();
+        let name = job.file_name.clone();
+        let text = match std::fs::read_to_string(&path) {
+            Ok(text) => text,
+            Err(error) => {
+                self.pending_protected_imports.pop_front();
+                self.notify("error", &format!("{name}: {error}"));
+                return true;
+            }
+        };
+        match decode_lumen_profile(&text, Some(password)) {
+            Ok(profile) => {
+                self.pending_protected_imports.pop_front();
+                let (added, errors) = self.import_plain_sources(&[(name.clone(), profile.config)]);
+                if added > 0 {
+                    self.notify(
+                        "success",
+                        &tr(
+                            "Импортировано серверов: {count}",
+                            &[("count", &added.to_string())],
+                        ),
+                    );
+                }
+                if !errors.is_empty() {
+                    self.notify("warning", &join_messages(&errors, 3));
+                } else if added == 0 {
+                    self.notify("warning", &tr("Новых серверов не импортировано", &[]));
+                }
+                true
+            }
+            Err(ProtectedProfileError::WrongPasswordOrDamaged)
+            | Err(ProtectedProfileError::PasswordRequired) => {
+                if let Some(job) = self.pending_protected_imports.front_mut() {
+                    job.error = Self::protected_import_error(&ProtectedProfileError::WrongPasswordOrDamaged);
+                }
+                false
+            }
+            Err(error) => {
+                self.pending_protected_imports.pop_front();
+                self.notify(
+                    "error",
+                    &format!("{name}: {}", Self::protected_import_error(&error)),
+                );
+                true
+            }
+        }
+    }
+
+    fn import_plain_sources(&mut self, sources: &[(String, String)]) -> (usize, Vec<String>) {
         let existing_ids: HashSet<String> = self
             .controller
             .lock()
@@ -5060,20 +5200,18 @@ impl AppBridge {
             .iter()
             .map(|node| node.id.clone())
             .collect();
+        let group = self.filter_group.trim().to_string();
+        let group = Some(group.as_str()).filter(|group| !group.is_empty());
         let mut total_added = 0usize;
-        let mut errors: Vec<String> = Vec::new();
-        for path in &valid {
+        let mut errors = Vec::new();
+        for (name, input) in sources {
             let (added, file_errors) = self.controller.lock().import_nodes_from_text(
-                &path.to_string_lossy(),
-                Some(self.filter_group.trim()).filter(|group| !group.is_empty()),
+                input,
+                group,
                 None,
                 false,
             );
             total_added += added;
-            let name = path
-                .file_name()
-                .map(|name| name.to_string_lossy().to_string())
-                .unwrap_or_default();
             errors.extend(
                 file_errors
                     .into_iter()
@@ -5094,25 +5232,28 @@ impl AppBridge {
             if !imported_id.is_empty() {
                 self.outbox.push_back(UiEvent::NodeImported(imported_id));
             }
-            self.notify(
-                "success",
-                &tr(
-                    "Импортировано серверов: {count}",
-                    &[("count", &total_added.to_string())],
-                ),
-            );
         }
-        if invalid_count > 0 {
-            errors.push(tr(
-                "Пропущено неподдерживаемых файлов: {count}",
-                &[("count", &invalid_count.to_string())],
-            ));
-        }
-        if !errors.is_empty() {
-            self.notify("warning", &join_messages(&errors, 3));
-        }
-        if total_added == 0 && errors.is_empty() {
-            self.notify("warning", &tr("Новых серверов не импортировано", &[]));
+        (total_added, errors)
+    }
+
+    fn protected_import_error(error: &ProtectedProfileError) -> String {
+        match error {
+            ProtectedProfileError::TooLarge => tr("Защищённый профиль слишком большой", &[]),
+            ProtectedProfileError::Invalid => tr("Некорректный защищённый профиль", &[]),
+            ProtectedProfileError::UnsupportedVersion => {
+                tr("Неподдерживаемая версия защищённого профиля", &[])
+            }
+            ProtectedProfileError::RecipientKeyRequired => tr(
+                "Профиль защищён ключом получателя и не может быть импортирован по паролю",
+                &[],
+            ),
+            ProtectedProfileError::PasswordRequired => tr("Введите пароль профиля", &[]),
+            ProtectedProfileError::WrongPasswordOrDamaged => {
+                tr("Неверный пароль или повреждённый зашифрованный профиль", &[])
+            }
+            ProtectedProfileError::UnsupportedPayload => {
+                tr("Неподдерживаемое содержимое защищённого профиля", &[])
+            }
         }
     }
 
@@ -7246,6 +7387,10 @@ impl AppBridge {
         self.settings_cached.launch_in_tray_on_startup
     }
 
+    pub fn minimize_to_tray_on_close(&self) -> bool {
+        self.settings_cached.minimize_to_tray_on_close
+    }
+
     pub fn block_vpn_conflicts(&self) -> bool {
         self.settings_cached.block_vpn_conflicts
     }
@@ -7507,6 +7652,13 @@ mod core_path_tests {
 mod file_import_tests {
     use super::*;
 
+    const PROTECTED_PROFILE_FIXTURE: &str = concat!(
+        r#"{"format":"lumen-locked","version":3,"delivery":"PASSWORD","#,
+        r#""salt":"AAECAwQFBgcICQoLDA0ODw","iterations":600000,"#,
+        r#""iv":"AAECAwQFBgcICQoL","payload":"deTm4BzRHrbOb-47yMj62MXpz0S4I-tRHCoFRvgYgyWOBCP9qjx-diQWjfQ0diSyuOvrSm0cO9on6WV8np1CSfFF2Dfuj-ohoYRG0AT-87SYvNIWXeMOfhBNjfgwzqN5ndbZaadPQVORYeIcN3hGFVDqY34OVFAPFiqCg3u_kJnIVJxs5YrtipagtD1d7JW8gdvtipeT_FjMJtcCgZxuKPl47vncGabWICONcGx0YScKL_anPgd_Zzl4dfwH6zg3umrVdJZ9dcfX7V3SmwveP1rI7gFgkyyIXIQesaChgRmFTX5_X7iqie437Oe_YNlSDAY7rooD2MtKwJnetYFpdsnOXZtBYDBSWZSMB7GMW5-XQQ73SAblB29EvC7L0mgsHMMZ58zHvlbncmwXQkHy4UvHSjczDsmiOxUhTdsGiQEGEXKlMPWULS7oTEpr0DbFooQNFaUD2seGzG6cr2qVmA2NkLzUkr1_fyXVN4FfyOlJh_aEl_SgM3YcPUhXKdeQZmk8XumPAvUH_A-n79xqOTWkrykVx31X1YNniufxIq4w9vO6PTRpkNQh_le4bwbXnV_8rvMayXD2iHTZ_cEU3GpuAfP5dke4-IuamGMDjv-LwsJD9_hXl5FbdTed7Z1RjvzNKFR4fC9iub7BAmCn7NuQbiPuh3Ial7Pv8Gob50zIlpj--ostRVUyuXU2cPhxFgdPXfyDwlLFVQ7gCng_XvcymcWn6TjgRdvHepAp0KBe""#,
+        r#"}"#,
+    );
+
     #[test]
     fn importing_json_reveals_the_new_server_and_preserves_the_active_server() {
         let root = tempfile::tempdir().unwrap();
@@ -7537,6 +7689,37 @@ mod file_import_tests {
         assert!(bridge.take_events().iter().any(
             |event| matches!(event, UiEvent::NodeImported(id) if id == &imported.id)
         ));
+    }
+
+    #[test]
+    fn protected_profile_import_retries_wrong_password_and_imports_nodes() {
+        let root = tempfile::tempdir().unwrap();
+        let storage = lumen_domain::storage::StateStorage::new(root.path().join("state.json"));
+        let mut controller = AppController::with_storage(storage);
+        assert!(controller.load());
+        let profile = root.path().join("thepigeon.lumen");
+        std::fs::write(&profile, PROTECTED_PROFILE_FIXTURE).unwrap();
+        let mut bridge = AppBridge::with_controller(controller);
+
+        bridge.import_node_files(&[profile]);
+        assert_eq!(
+            bridge.pending_protected_import().map(|job| job.file_name.as_str()),
+            Some("thepigeon.lumen")
+        );
+        assert_eq!(bridge.controller().lock().state.nodes.len(), 0);
+
+        assert!(!bridge.submit_pending_protected_import_password("wrong password"));
+        let pending = bridge.pending_protected_import().unwrap();
+        assert!(!pending.error.is_empty());
+        assert_eq!(bridge.controller().lock().state.nodes.len(), 0);
+
+        assert!(bridge.submit_pending_protected_import_password("correct horse battery staple"));
+        assert!(bridge.pending_protected_import().is_none());
+        let controller = bridge.controller();
+        let controller = controller.lock();
+        assert_eq!(controller.state.nodes.len(), 1);
+        assert_eq!(controller.state.nodes[0].server, "vpn.example.test");
+        assert_eq!(controller.state.nodes[0].port, 1080);
     }
 }
 

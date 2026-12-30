@@ -29,6 +29,7 @@ pub mod path_utils;
 pub mod paths;
 pub mod ping;
 pub mod presets;
+pub mod protected_profile;
 pub mod process_presets;
 pub mod pybase64;
 pub mod pyjson;

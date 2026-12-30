@@ -1647,6 +1647,7 @@ fn system(ui: &mut Ui, theme: &Theme, bridge: &mut AppBridge) {
     rv(ui, 2.0, 0.0, |ui| section_label(ui, theme, &tr("Запуск", &[])));
     let startup = bridge.launch_on_startup();
     let tray = bridge.launch_in_tray_on_startup();
+    let tray_available = bridge.tray_available();
     if let Some((index, value)) = rv(ui, 2.5, 16.0, |ui| option_group(
         ui,
         theme,
@@ -1655,16 +1656,16 @@ fn system(ui: &mut Ui, theme: &Theme, bridge: &mut AppBridge) {
             Toggle {
                 glyph: "\u{e7e8}",
                 title: "Запускать при входе",
-                text: "Автозапуск вместе с Windows",
+                text: "Автозапуск вместе с системой",
                 checked: startup,
                 enabled: true,
             },
             Toggle {
                 glyph: "\u{e8a7}",
                 title: "Запускать автозапуск в трей",
-                text: "При входе в Windows не показывать окно, только иконку в трее",
+                text: "При входе не показывать окно, только иконку в трее",
                 checked: tray,
-                enabled: startup,
+                enabled: startup && tray_available,
             },
         ],
     )) {
@@ -1708,7 +1709,7 @@ pub(super) fn import_clipboard(bridge: &mut AppBridge) {
 }
 
 pub(super) fn import_config_file(bridge: &mut AppBridge) -> anyhow::Result<()> {
-    let filter = "VPN configs (*.conf *.ovpn *.txt *.json *.yaml *.yml)\0*.conf;*.ovpn;*.txt;*.json;*.yaml;*.yml\0OpenVPN profiles (*.ovpn)\0*.ovpn\0All files (*.*)\0*.*\0";
+    let filter = "VPN configs (*.conf *.ovpn *.lumen *.txt *.json *.yaml *.yml)\0*.conf;*.ovpn;*.lumen;*.txt;*.json;*.yaml;*.yml\0Lumen profiles (*.lumen)\0*.lumen\0OpenVPN profiles (*.ovpn)\0*.ovpn\0All files (*.*)\0*.*\0";
     if let Some(path) =
         win_native::pick_file(Path::new(""), &tr("Импортировать сервер", &[]), filter)?
     {

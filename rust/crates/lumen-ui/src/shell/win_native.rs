@@ -72,8 +72,53 @@ fn file_dialog(directory: &std::path::Path, title: &str, filter: &str, suggested
 }
 
 #[cfg(not(windows))]
-fn file_dialog(_directory: &std::path::Path, _title: &str, _filter: &str, _suggested: Option<&str>) -> anyhow::Result<Option<std::path::PathBuf>> {
-    anyhow::bail!("The native file dialog requires Windows")
+fn file_dialog(directory: &std::path::Path, title: &str, filter: &str, suggested: Option<&str>) -> anyhow::Result<Option<std::path::PathBuf>> {
+    let mut dialog = rfd::FileDialog::new().set_title(title);
+    if !directory.as_os_str().is_empty() {
+        dialog = dialog.set_directory(directory);
+    }
+    for (name, extensions) in parse_file_filters(filter) {
+        dialog = dialog.add_filter(name, &extensions);
+    }
+    let result = match suggested {
+        Some(name) => {
+            let mut path = dialog.set_file_name(name).save_file();
+            if let Some(path) = path.as_mut()
+                && path.extension().is_none()
+            {
+                path.set_extension("json");
+            }
+            path
+        }
+        None => dialog.pick_file(),
+    };
+    Ok(result)
+}
+
+#[cfg(not(windows))]
+fn parse_file_filters(filter: &str) -> Vec<(String, Vec<String>)> {
+    let mut parts = filter.split('\0').filter(|part| !part.is_empty());
+    let mut filters = Vec::new();
+    while let (Some(name), Some(patterns)) = (parts.next(), parts.next()) {
+        let extensions = patterns
+            .split(';')
+            .filter_map(|pattern| {
+                let pattern = pattern.trim();
+                if pattern == "*.*" || pattern == "*" {
+                    Some("*".to_string())
+                } else {
+                    pattern
+                        .strip_prefix("*.")
+                        .filter(|extension| !extension.is_empty())
+                        .map(str::to_string)
+                }
+            })
+            .collect::<Vec<_>>();
+        if !extensions.is_empty() {
+            filters.push((name.to_string(), extensions));
+        }
+    }
+    filters
 }
 
 pub(super) fn open_directory(path: &std::path::Path) {
@@ -1148,6 +1193,24 @@ pub const TRAY_REINSTALL_DELAYS: [Duration; 2] =
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(not(windows))]
+    #[test]
+    fn rfd_filters_are_converted_from_windows_dialog_strings() {
+        let filters = parse_file_filters(
+            "VPN configs (*.conf *.lumen)\0*.conf;*.lumen\0All files (*.*)\0*.*\0",
+        );
+        assert_eq!(
+            filters,
+            vec![
+                (
+                    "VPN configs (*.conf *.lumen)".to_string(),
+                    vec!["conf".to_string(), "lumen".to_string()]
+                ),
+                ("All files (*.*)".to_string(), vec!["*".to_string()]),
+            ]
+        );
+    }
 
     #[test]
     fn win32_strings_include_a_terminator_even_for_the_default_registry_value() {

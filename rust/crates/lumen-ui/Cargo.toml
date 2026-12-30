@@ -38,6 +38,8 @@ qrcode = { workspace = true }
 # KSNI talks StatusNotifier over D-Bus directly: no GTK main loop or
 # libappindicator runtime is needed for the tray icon and its menu.
 tray-icon = { workspace = true, features = ["ksni"] }
+rfd = "0.18"
+winit = "0.30"
 
 [target.'cfg(windows)'.dependencies]
 windows = { workspace = true }

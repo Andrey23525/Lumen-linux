@@ -784,6 +784,7 @@ pub struct AppSettings {
     pub firefox_proxy_integration: bool,
     pub launch_on_startup: bool,
     pub launch_in_tray_on_startup: bool,
+    pub minimize_to_tray_on_close: bool,
     pub always_run_as_admin: bool,
     pub block_vpn_conflicts: bool,
     pub reconnect_on_network_change: bool,
@@ -896,6 +897,7 @@ impl Default for AppSettings {
             firefox_proxy_integration: false,
             launch_on_startup: false,
             launch_in_tray_on_startup: true,
+            minimize_to_tray_on_close: true,
             always_run_as_admin: false,
             block_vpn_conflicts: true,
             reconnect_on_network_change: true,
@@ -1035,6 +1037,7 @@ impl AppSettings {
             "firefox_proxy_integration": self.firefox_proxy_integration,
             "launch_on_startup": self.launch_on_startup,
             "launch_in_tray_on_startup": self.launch_in_tray_on_startup,
+            "minimize_to_tray_on_close": self.minimize_to_tray_on_close,
             "always_run_as_admin": self.always_run_as_admin,
             "block_vpn_conflicts": self.block_vpn_conflicts,
             "reconnect_on_network_change": self.reconnect_on_network_change,
@@ -1153,6 +1156,7 @@ impl AppSettings {
             firefox_proxy_integration: bool_field(data, "firefox_proxy_integration", false),
             launch_on_startup: bool_field(data, "launch_on_startup", false),
             launch_in_tray_on_startup: bool_field(data, "launch_in_tray_on_startup", true),
+            minimize_to_tray_on_close: bool_field(data, "minimize_to_tray_on_close", true),
             always_run_as_admin: bool_field(data, "always_run_as_admin", false),
             block_vpn_conflicts: bool_field(data, "block_vpn_conflicts", true),
             reconnect_on_network_change: bool_field(data, "reconnect_on_network_change", true),
@@ -1448,6 +1452,7 @@ mod tests {
         assert!(!AppSettings::default().firefox_proxy_integration);
         assert_eq!(AppSettings::default().to_dict()["firefox_proxy_integration"], json!(false));
         assert_eq!(AppSettings::default().onboarding_revision, 0);
+        assert!(AppSettings::default().minimize_to_tray_on_close);
         assert!(!RoutingSettings::default().dns_fake_enabled);
         assert!(!RoutingSettings::from_dict(&json!({})).dns_fake_enabled);
     }
@@ -1459,6 +1464,11 @@ mod tests {
             .diagnostics_upload_enabled);
         assert!(!round_trip(AppSettings { block_vpn_conflicts: false, ..AppSettings::default() })
             .block_vpn_conflicts);
+        assert!(!round_trip(AppSettings {
+            minimize_to_tray_on_close: false,
+            ..AppSettings::default()
+        })
+        .minimize_to_tray_on_close);
         let revision = round_trip(AppSettings { onboarding_revision: ONBOARDING_REVISION, ..AppSettings::default() });
         assert_eq!(revision.onboarding_revision, ONBOARDING_REVISION);
         let chain = round_trip(AppSettings {
